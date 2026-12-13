@@ -1,0 +1,463 @@
+"""Parent-child chunks from data/clean markdown."""
+
+import json
+import re
+from datetime import date
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import tiktoken
+
+CLEAN_DIR = Path(__file__).resolve().parent / "data" / "clean"
+CHUNKS_PATH = Path(__file__).resolve().parent / "data" / "chunks.jsonl"
+CHUNKS_TMP_PATH = CHUNKS_PATH.with_suffix(".jsonl.tmp")
+
+# Child limits apply to the full embedded text (title + section prefix + body).
+# Max is 450 cl100k tokens, not 500: bge's WordPiece tokenizer counts more tokens
+# than cl100k, and bge-base truncates at 512, so 500 left ~3% of chunks cut off.
+CHILD_MIN_TOKENS = 300
+CHILD_MAX_TOKENS = 450
+PARENT_MIN_TOKENS = 1200
+PARENT_MAX_TOKENS = 1500
+BLOCK_SEPARATOR = "\n\n"
+# URL path prefixes (compared lowercased) that are out of scope.
+EXCLUDED_PATH_PREFIXES = (
+    # Corporate pages (reports, research, briefing binders) are out of scope for applicants.
+    "/en/immigration-refugees-citizenship/corporate/",
+    # News releases are point-in-time and never updated; they outranked current rule pages.
+    "/en/immigration-refugees-citizenship/news/",
+    # Canadian passports, not immigration (pages, then the passport PDFs).
+    "/en/immigration-refugees-citizenship/services/canadian-passports/",
+    "/content/dam/ircc/migration/ircc/english/passport/",
+    "/content/dam/ircc/documents/pdf/english/services/passport/",
+)
+# Checked first; they win over the exclusions. Travel documents for refugees,
+# protected persons and stateless people are in scope.
+KEPT_PATH_PREFIXES = (
+    "/en/immigration-refugees-citizenship/services/canadian-passports/travel-documents-non-canadians",
+    "/en/immigration-refugees-citizenship/services/canadian-passports/fees/travel-document-canada.html",
+    "/content/dam/ircc/migration/ircc/english/passport/forms/pdf/pptc190.pdf",
+    "/content/dam/ircc/migration/ircc/english/passport/forms/pdf/pptc192.pdf",
+)
+LAST_MODIFIED_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+_ENCODER = tiktoken.get_encoding("cl100k_base")
+
+# Trafilatura sometimes emits "## ## Heading"; collapse to "## Heading".
+REPEATED_HEADING_RE = re.compile(r"^(#{1,6}) +(?:#{1,6} +)+", re.M)
+TABLE_SEPARATOR_RE = re.compile(r"^\|(\s*:?-+:?\s*\|)+$")
+SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+PARAGRAPH_SPLIT_RE = re.compile(r"\n\s*\n")
+
+CATEGORIES = (
+    "Permanent Residence",
+    "Temporary Residence",
+    "Citizenship",
+    "Refugees",
+    "Programs",
+    "Eligibility",
+    "Application process",
+    "After applying",
+    "Policy updates",
+    "Help Centre",
+    "Guides and forms",
+)
+STAGES = (
+    "Eligibility",
+    "Documents",
+    "Fees",
+    "Application process",
+    "Processing times",
+    "Check status",
+    "After applying",
+    "Policy updates",
+)
+CLEAN_KEYS = ("url", "title", "program", "last_modified")
+
+
+class Block:
+    def __init__(self, section: str, parent_section: str, text: str) -> None:
+        self.section = section
+        self.parent_section = parent_section
+        self.text = text.strip()
+
+    def with_text(self, text: str) -> "Block":
+        return Block(self.section, self.parent_section, text)
+
+
+def token_count(text: str) -> int:
+    return len(_ENCODER.encode(text))
+
+
+def normalize(text: str) -> str:
+    return re.sub(r"[-_/]+", " ", text).lower()
+
+
+def normalize_headings(markdown: str) -> str:
+    return REPEATED_HEADING_RE.sub(r"\1 ", markdown)
+
+
+def match_label(text: str, labels: tuple[str, ...]) -> str | None:
+    haystack = normalize(text)
+    for label in sorted(labels, key=len, reverse=True):
+        if normalize(label) in haystack:
+            return label
+    return None
+
+
+def is_table(text: str) -> bool:
+    return any(line.lstrip().startswith("|") for line in text.splitlines())
+
+
+def split_by_heading(markdown: str, level: int) -> list[tuple[str | None, str]]:
+    pattern = re.compile(rf"^#{{{level}}} (?!#)(.*\S)\s*$", re.M)
+    matches = list(pattern.finditer(markdown))
+    if not matches:
+        body = markdown.strip()
+        return [(None, body)] if body else []
+    sections: list[tuple[str | None, str]] = []
+    preamble = markdown[: matches[0].start()].strip()
+    if preamble:
+        sections.append((None, preamble))
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(markdown)
+        body = markdown[match.start() : end].strip()
+        if body:
+            sections.append((match.group(1).strip(), body))
+    return sections
+
+
+def join_blocks(blocks: list[Block]) -> str:
+    return BLOCK_SEPARATOR.join(block.text for block in blocks).strip()
+
+
+def with_prefix(title: str, section: str, body: str) -> str:
+    return f"{title}\n{section}\n\n{body.strip()}"
+
+
+def parent_size(blocks: list[Block]) -> int:
+    return token_count(join_blocks(blocks))
+
+
+def child_sizer(title: str):
+    def size(blocks: list[Block]) -> int:
+        return token_count(with_prefix(title, blocks[0].section, join_blocks(blocks)))
+
+    return size
+
+
+def split_each(blocks: list[Block], size, maximum: int) -> list[Block]:
+    pieces: list[Block] = []
+    for block in blocks:
+        if block.text:
+            pieces.extend(split_large(block, size, maximum))
+    return pieces
+
+
+def hard_split(block: Block, size, maximum: int) -> list[Block]:
+    overhead = size([block.with_text("")])
+    budget = maximum - overhead
+    if budget < 1:
+        raise ValueError(f"title and section alone exceed {maximum} tokens: {block.section!r}")
+    tokens = _ENCODER.encode(block.text)
+    pieces: list[Block] = []
+    start = 0
+    while start < len(tokens):
+        end = min(len(tokens), start + budget)
+        piece = block.with_text(_ENCODER.decode(tokens[start:end]))
+        # Decoded slices can re-encode to a few more tokens, so shrink until it fits.
+        while size([piece]) > maximum and end - start > 1:
+            end -= 1
+            piece = block.with_text(_ENCODER.decode(tokens[start:end]))
+        if size([piece]) > maximum:
+            raise ValueError(f"cannot fit text into {maximum} tokens: {block.section!r}")
+        if piece.text:
+            pieces.append(piece)
+        start = end
+    return pieces
+
+
+def split_sentences(block: Block, size, maximum: int) -> list[Block]:
+    sentences = [part for part in SENTENCE_SPLIT_RE.split(block.text) if part.strip()]
+    if len(sentences) > 1:
+        return split_each([block.with_text(sentence) for sentence in sentences], size, maximum)
+    return hard_split(block, size, maximum)
+
+
+def split_table(block: Block, size, maximum: int) -> list[Block]:
+    """Split a table by rows; every piece repeats the header row."""
+    lines = [line.strip() for line in block.text.splitlines() if line.strip()]
+    header_len = 2 if len(lines) > 1 and TABLE_SEPARATOR_RE.match(lines[1]) else 1
+    header, rows = lines[:header_len], lines[header_len:]
+    if not rows:
+        return split_sentences(block, size, maximum)
+
+    def table_block(table_rows: list[str]) -> Block:
+        return block.with_text("\n".join(header + table_rows))
+
+    pieces: list[Block] = []
+    current: list[str] = []
+    for row in rows:
+        if current and size([table_block(current + [row])]) > maximum:
+            pieces.append(table_block(current))
+            current = []
+        if not current and size([table_block([row])]) > maximum:
+            pieces.extend(split_sentences(block.with_text(row), size, maximum))
+            continue
+        current.append(row)
+    if current:
+        pieces.append(table_block(current))
+    return pieces
+
+
+def split_large(block: Block, size, maximum: int) -> list[Block]:
+    """Split by H3, then paragraphs, then table rows or lines, then sentences, then tokens."""
+    if size([block]) <= maximum:
+        return [block]
+    parts = split_by_heading(block.text, 3)
+    if len(parts) > 1:
+        return split_each(
+            [Block(name or block.section, block.parent_section, text) for name, text in parts],
+            size,
+            maximum,
+        )
+    paragraphs = [part for part in PARAGRAPH_SPLIT_RE.split(block.text) if part.strip()]
+    if len(paragraphs) > 1:
+        return split_each([block.with_text(paragraph) for paragraph in paragraphs], size, maximum)
+    if is_table(block.text):
+        return split_table(block, size, maximum)
+    lines = [line.rstrip() for line in block.text.splitlines() if line.strip()]
+    if len(lines) > 1:
+        return split_each([block.with_text(line) for line in lines], size, maximum)
+    return split_sentences(block, size, maximum)
+
+
+def merge_short(groups: list[list[Block]], size, minimum: int, maximum: int) -> list[list[Block]]:
+    if not groups:
+        return []
+    merged: list[list[Block]] = [list(groups[0])]
+    for group in groups[1:]:
+        previous = merged[-1]
+        if size(previous) < minimum and size(previous + group) <= maximum:
+            previous.extend(group)
+        else:
+            merged.append(list(group))
+    if len(merged) >= 2:
+        if size(merged[-1]) < minimum and size(merged[-2] + merged[-1]) <= maximum:
+            merged[-2].extend(merged[-1])
+            merged.pop()
+    return merged
+
+
+def pack(blocks: list[Block], size, minimum: int, maximum: int) -> list[list[Block]]:
+    groups: list[list[Block]] = []
+    current: list[Block] = []
+    for block in blocks:
+        if current and size(current + [block]) > maximum:
+            groups.append(current)
+            current = []
+        current.append(block)
+    if current:
+        groups.append(current)
+    return merge_short(groups, size, minimum, maximum)
+
+
+def h2_blocks(markdown: str, title: str) -> list[Block]:
+    blocks = []
+    for name, text in split_by_heading(markdown, 2):
+        section = name or title
+        if text:
+            blocks.append(Block(section, section, text))
+    if not blocks:
+        raise ValueError("markdown has no content")
+    return blocks
+
+
+def parent_groups(markdown: str, title: str) -> list[list[Block]]:
+    pieces = split_each(h2_blocks(markdown, title), parent_size, PARENT_MAX_TOKENS)
+    return pack(pieces, parent_size, PARENT_MIN_TOKENS, PARENT_MAX_TOKENS)
+
+
+def child_groups(parent: list[Block], title: str) -> list[tuple[str, str]]:
+    size = child_sizer(title)
+    pieces = split_each(parent, size, CHILD_MAX_TOKENS)
+    groups = pack(pieces, size, CHILD_MIN_TOKENS, CHILD_MAX_TOKENS)
+    return [(group[0].section, join_blocks(group)) for group in groups]
+
+
+def document_type(url: str) -> str:
+    path = urlsplit(url).path.lower()
+    if path.endswith(".pdf"):
+        return "pdf"
+    if path.endswith((".html", ".htm")):
+        return "html"
+    raise ValueError(f"cannot tell doc_type from {url}")
+
+
+def load_clean_meta(path: Path) -> dict:
+    sidecar = path.with_suffix(".json")
+    if not sidecar.is_file():
+        raise FileNotFoundError(f"missing sidecar for {path.name}")
+    meta = json.loads(sidecar.read_text(encoding="utf-8"))
+    missing = [key for key in CLEAN_KEYS if key not in meta]
+    if missing:
+        raise ValueError(f"{sidecar.name} missing {', '.join(missing)}")
+    if not str(meta["url"]).strip() or not str(meta["title"]).strip():
+        raise ValueError(f"{sidecar.name} has an empty url or title")
+    return meta
+
+
+def in_range(count: int, minimum: int, maximum: int) -> bool:
+    return minimum <= count <= maximum
+
+
+def scope_rule(url: str) -> str | None:
+    """The prefix that decides this URL: a KEPT_PATH_PREFIXES or EXCLUDED_PATH_PREFIXES entry, or None."""
+    url_path = urlsplit(url.strip()).path.lower()
+    for prefix in KEPT_PATH_PREFIXES + EXCLUDED_PATH_PREFIXES:  # kept first: they win
+        if url_path.startswith(prefix):
+            return prefix
+    return None
+
+
+def url_in_scope(url: str) -> bool:
+    rule = scope_rule(url)
+    return rule is None or rule in KEPT_PATH_PREFIXES
+
+
+def in_scope(path: Path) -> bool:
+    return url_in_scope(str(load_clean_meta(path)["url"]))
+
+
+def checked_last_modified(meta: dict, name: str) -> str:
+    value = str(meta["last_modified"] or "").strip()
+    if not LAST_MODIFIED_RE.fullmatch(value):
+        raise ValueError(f"{name}: last_modified must be YYYY-MM-DD, got {meta['last_modified']!r}")
+    date.fromisoformat(value)  # rejects impossible dates like 2024-13-40
+    return value
+
+
+def check_unique_urls(documents: list[Path]) -> None:
+    """Fail if two clean docs share a URL (stale files from an older parse run)."""
+    owners: dict[str, str] = {}
+    duplicates: list[str] = []
+    for path in documents:
+        url = str(load_clean_meta(path)["url"]).strip()
+        if url in owners:
+            duplicates.append(f"{url} ({owners[url]}, {path.name})")
+        owners[url] = path.name
+    if duplicates:
+        sample = "\n  ".join(duplicates[:5])
+        raise ValueError(
+            f"{len(duplicates)} URLs appear in more than one clean doc; "
+            f"clear {CLEAN_DIR} and re-run parse.py. First few:\n  {sample}"
+        )
+
+
+def chunk_document(path: Path) -> tuple[list[dict], int, int, int]:
+    meta = load_clean_meta(path)
+    markdown = path.read_text(encoding="utf-8").replace("\r\n", "\n").strip()
+    if not markdown:
+        raise ValueError(f"{path.name} is empty")
+    markdown = normalize_headings(markdown)
+    title = str(meta["title"]).strip()
+    url = str(meta["url"]).strip()
+    last_modified = checked_last_modified(meta, path.with_suffix(".json").name)
+    doc_id = path.stem
+    doc_type = document_type(url)
+    records = []
+    parents = 0
+    parents_outside = 0
+    children_outside = 0
+    for parent_index, parent in enumerate(parent_groups(markdown, title)):
+        parents += 1
+        parent_section = parent[0].parent_section
+        parent_body = join_blocks(parent)
+        if not in_range(token_count(parent_body), PARENT_MIN_TOKENS, PARENT_MAX_TOKENS):
+            parents_outside += 1
+        parent_text = with_prefix(title, parent_section, parent_body)
+        for child_index, (section, child_body) in enumerate(child_groups(parent, title)):
+            text = with_prefix(title, section, child_body)
+            child_tokens = token_count(text)
+            if child_tokens > CHILD_MAX_TOKENS:
+                raise RuntimeError(
+                    f"{doc_id}:{parent_index}:{child_index} has {child_tokens} tokens "
+                    f"(max {CHILD_MAX_TOKENS})"
+                )
+            if child_tokens < CHILD_MIN_TOKENS:
+                children_outside += 1
+            records.append(
+                {
+                    "chunk_id": f"{doc_id}:{parent_index}:{child_index}",
+                    "doc_id": doc_id,
+                    "url": url,
+                    "title": title,
+                    "section": section,
+                    "category": match_label("\n".join((section, title, url)), CATEGORIES),
+                    "program": meta["program"],
+                    "stage": match_label("\n".join((section, title)), STAGES),
+                    "doc_type": doc_type,
+                    "last_modified": last_modified,
+                    "text": text,
+                    "parent_text": parent_text,
+                }
+            )
+    if not records:
+        raise ValueError(f"no chunks produced for {path.name}")
+    return records, parents, parents_outside, children_outside
+
+
+def main() -> None:
+    all_documents = sorted(CLEAN_DIR.glob("*.md"))
+    if not all_documents:
+        print("documents: 0")
+        print("chunks created: 0")
+        raise FileNotFoundError(f"no markdown files in {CLEAN_DIR}")
+    check_unique_urls(all_documents)
+    rule_counts = {prefix: 0 for prefix in KEPT_PATH_PREFIXES + EXCLUDED_PATH_PREFIXES}
+    documents = []
+    for path in all_documents:
+        rule = scope_rule(str(load_clean_meta(path)["url"]))
+        if rule is not None:
+            rule_counts[rule] += 1
+        if rule is None or rule in KEPT_PATH_PREFIXES:
+            documents.append(path)
+    if not documents:
+        raise ValueError("every clean document is excluded by EXCLUDED_PATH_PREFIXES")
+
+    chunks = 0
+    parents = 0
+    parents_outside = 0
+    children_short = 0
+    stage_none = 0
+    category_none = 0
+    with CHUNKS_TMP_PATH.open("w", encoding="utf-8", newline="\n") as handle:
+        for path in documents:
+            records, doc_parents, doc_parents_outside, doc_children_short = chunk_document(path)
+            for record in records:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            chunks += len(records)
+            parents += doc_parents
+            parents_outside += doc_parents_outside
+            children_short += doc_children_short
+            stage_none += sum(record["stage"] is None for record in records)
+            category_none += sum(record["category"] is None for record in records)
+    CHUNKS_TMP_PATH.replace(CHUNKS_PATH)
+
+    print(f"documents: {len(documents)}")
+    print(f"documents excluded: {len(all_documents) - len(documents)}")
+    for prefix in EXCLUDED_PATH_PREFIXES:
+        print(f"  excluded by {prefix}: {rule_counts[prefix]}")
+    print(f"documents kept by KEPT_PATH_PREFIXES: {sum(rule_counts[p] for p in KEPT_PATH_PREFIXES)}")
+    for prefix in KEPT_PATH_PREFIXES:
+        print(f"  kept by {prefix}: {rule_counts[prefix]}")
+    print(f"chunks created: {chunks}")
+    print(f"parents: {parents}")
+    print(f"children under {CHILD_MIN_TOKENS} tokens: {children_short}")
+    print(f"parents outside {PARENT_MIN_TOKENS}-{PARENT_MAX_TOKENS}: {parents_outside}")
+    print(f"stage=None: {stage_none}")
+    print(f"category=None: {category_none}")
+
+
+if __name__ == "__main__":
+    main()

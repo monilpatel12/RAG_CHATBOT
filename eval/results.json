@@ -1,0 +1,490 @@
+{
+  "corpus_version": "v1",
+  "run_at": "2026-12-09T00:52:33.946760+00:00",
+  "config": {
+    "RERANK_MODEL": "Xenova/ms-marco-MiniLM-L-6-v2",
+    "RERANK_CANDIDATES": 20,
+    "MAX_CHUNKS_PER_URL": 1,
+    "USE_QUERY_INSTRUCTION": true,
+    "FINAL_TOP_K": 6,
+    "BM25_TOP_K": 50,
+    "DENSE_TOP_K": 50,
+    "EMBEDDING_MODEL": "BAAI/bge-base-en-v1.5",
+    "MODE": "retrieval+generation",
+    "LLM_CHAIN": "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia:minimaxai/minimax-m3.1-flash,nvidia:moonshotai/kimi-k3.1-pro"
+  },
+  "metrics": {
+    "retrieval": {
+      "recall_at_6_all": {
+        "n": 2,
+        "value": 0.0
+      },
+      "recall_at_6_in_corpus": {
+        "n": 2,
+        "value": 0.0
+      },
+      "recall_at_6_not_in_corpus": {
+        "n": 0,
+        "value": null
+      }
+    },
+    "diagnostic": {
+      "candidate_recall": {
+        "n": 2,
+        "value": 0.0
+      },
+      "latency_ms_median": 1055.7935999968322,
+      "latency_ms_p95": 1171.3727000169456
+    },
+    "generation": {
+      "headline": {
+        "citation_hit_rate_all": {
+          "n": 2,
+          "value": 0.0
+        },
+        "citation_hit_rate_in_corpus": {
+          "n": 2,
+          "value": 0.0
+        },
+        "citation_hit_rate_not_in_corpus": {
+          "n": 0,
+          "value": null
+        }
+      },
+      "counts": {
+        "questions": 2,
+        "errors": 0,
+        "refused": 0,
+        "with_invalid_citations": 0,
+        "with_invented_urls": 0,
+        "answers_per_model": {
+          "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b": 2
+        }
+      },
+      "diagnostic": {
+        "latency_ms": {
+          "retrieve": {
+            "n": 2,
+            "median": 1055.7935999968322,
+            "p95": 1171.3727000169456
+          },
+          "llm": {
+            "n": 2,
+            "median": 4634.647550003137,
+            "p95": 5623.950499983039
+          },
+          "total": {
+            "n": 2,
+            "median": 5690.44114999997,
+            "p95": 6564.164999959758
+          }
+        },
+        "input_tokens_total": 4594,
+        "output_tokens_total": 1071
+      }
+    }
+  },
+  "questions": [
+    {
+      "id": "hc-1076",
+      "question": "How do I withdraw my Express Entry profile?",
+      "in_corpus": true,
+      "gold_urls": [
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html"
+      ],
+      "retrieved": [
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/apply-permanent-residence.html",
+          "section": "If you're not invited to apply",
+          "rerank_score": 7.665305137634277,
+          "bm25_rank": 1,
+          "dense_rank": 1
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/express-entry/get-confirm-nomination.html",
+          "section": "If the province or territory withdraws your nomination",
+          "rerank_score": 5.072042465209961,
+          "bm25_rank": 3,
+          "dense_rank": 11
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/create-profile.html",
+          "section": "Create your profile",
+          "rerank_score": 3.9028615951538086,
+          "bm25_rank": 47,
+          "dense_rank": 2
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/after-apply.html",
+          "section": "If your personal information changes",
+          "rerank_score": 3.2843756675720215,
+          "bm25_rank": 43,
+          "dense_rank": 10
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/express-entry/apply-permanent-residence.html",
+          "section": "2. Apply for permanent residence",
+          "rerank_score": 3.1539721488952637,
+          "bm25_rank": 25,
+          "dense_rank": 5
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/rounds-invitations/category-based-selection.html",
+          "section": "Text version: A step-by-step guide to category-based selection in Express Entry",
+          "rerank_score": 1.8037580251693726,
+          "bm25_rank": 15,
+          "dense_rank": 6
+        }
+      ],
+      "hit_at_6": false,
+      "first_hit_rank": null,
+      "candidate_hit": false,
+      "timings_ms": {
+        "embed": 14.791100024012849,
+        "bm25": 26.66020000469871,
+        "dense": 355.7042000174988,
+        "fetch": 6.534800020745024,
+        "rerank": 755.7711999979801,
+        "total": 1171.3727000169456
+      },
+      "scored_candidates": [
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/apply-permanent-residence.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-apply-permanent-residence-950cdac3:0:1",
+          "rrf_rank": 1,
+          "rerank_score": 7.665305137634277
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/express-entry/get-confirm-nomination.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-provincial-nominees-express-entry-get-confirm-nomination-1f140bd3:2:3",
+          "rrf_rank": 2,
+          "rerank_score": 5.072042465209961
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/create-profile.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-create-profile-2be7dabe:0:1",
+          "rrf_rank": 14,
+          "rerank_score": 3.9028615951538086
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/after-apply.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-after-apply-949e5642:0:1",
+          "rrf_rank": 18,
+          "rerank_score": 3.2843756675720215
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/express-entry/apply-permanent-residence.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-provincial-nominees-express-entry-apply-permanent-residence-879b0bad:0:1",
+          "rrf_rank": 10,
+          "rerank_score": 3.1539721488952637
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/after-apply.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-after-apply-949e5642:0:2",
+          "rrf_rank": 15,
+          "rerank_score": 2.588104724884033
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/express-entry/get-confirm-nomination.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-provincial-nominees-express-entry-get-confirm-nomination-1f140bd3:0:2",
+          "rrf_rank": 6,
+          "rerank_score": 2.4317777156829834
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/express-entry/get-confirm-nomination.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-provincial-nominees-express-entry-get-confirm-nomination-1f140bd3:2:0",
+          "rrf_rank": 4,
+          "rerank_score": 1.9024842977523804
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/express-entry/get-confirm-nomination.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-provincial-nominees-express-entry-get-confirm-nomination-1f140bd3:0:0",
+          "rrf_rank": 8,
+          "rerank_score": 1.8821403980255127
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/rounds-invitations/category-based-selection.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-rounds-invitations-category-based-selection-dfcd764e:0:1",
+          "rrf_rank": 5,
+          "rerank_score": 1.8037580251693726
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-6be4cd57:0:0",
+          "rrf_rank": 7,
+          "rerank_score": 1.7164592742919922
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/create-profile.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-create-profile-2be7dabe:0:0",
+          "rrf_rank": 3,
+          "rerank_score": 1.6234054565429688
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/check-score.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-check-score-eeec7178:0:0",
+          "rrf_rank": 20,
+          "rerank_score": 1.5324920415878296
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/express-entry/get-confirm-nomination.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-provincial-nominees-express-entry-get-confirm-nomination-1f140bd3:0:1",
+          "rrf_rank": 19,
+          "rerank_score": 1.4911361932754517
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/create-profile.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-create-profile-2be7dabe:0:2",
+          "rrf_rank": 16,
+          "rerank_score": 1.0096994638442993
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/apply-permanent-residence.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-apply-permanent-residence-950cdac3:0:0",
+          "rrf_rank": 9,
+          "rerank_score": 0.6276953816413879
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/express-entry/get-confirm-nomination.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-provincial-nominees-express-entry-get-confirm-nomination-1f140bd3:1:0",
+          "rrf_rank": 13,
+          "rerank_score": 0.5239731073379517
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/create-profile.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-create-profile-2be7dabe:0:3",
+          "rrf_rank": 12,
+          "rerank_score": 0.5162120461463928
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/check-score.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-express-entry-check-score-eeec7178:1:0",
+          "rrf_rank": 11,
+          "rerank_score": 0.09553448855876923
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/notice-express-entry-questions-answers.html",
+          "chunk_id": "en-immigration-refugees-citizenship-news-notices-notice-express-entry-questions-answers-349169cb:0:0",
+          "rrf_rank": 17,
+          "rerank_score": -3.0630364418029785
+        }
+      ],
+      "answer": "To withdraw your Express Entry profile:\n\n1. Sign in to your account.  \n2. Go to “View the applications you submitted” on the main page.  \n3. Click the “Withdraw profile” link.  \n4. Click the “Continue” button below the “Warning!” text. [1]",
+      "refused": false,
+      "cited_urls": [
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/apply-permanent-residence.html"
+      ],
+      "invalid_citations": [],
+      "invented_urls": [],
+      "citation_hit": false,
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "attempts": [],
+      "input_tokens": 2314,
+      "output_tokens": 426,
+      "llm_ms": 3645.344600023236,
+      "error": null
+    },
+    {
+      "id": "hc-1366",
+      "question": "Can I sponsor a child who is over the age limit for a dependant?",
+      "in_corpus": true,
+      "gold_urls": [
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship/spouse-partner-children.html"
+      ],
+      "retrieved": [
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5289-sponsor-your-spouse-common-law-partner-conjugal-partner-dependent-child-complete-guide.html",
+          "section": "If you’re sponsoring dependent children",
+          "rerank_score": 4.664496421813965,
+          "bm25_rank": 39,
+          "dense_rank": 3
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/age-limit-requirements-dependent-children.html",
+          "section": "Who you can include as a dependent child on an immigration application",
+          "rerank_score": 3.601619243621826,
+          "bm25_rank": 12,
+          "dense_rank": 16
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship/spouse-partner-children/who-you-can-sponsor.html",
+          "section": "Sponsor your conjugal partner",
+          "rerank_score": 3.578580856323242,
+          "bm25_rank": 10,
+          "dense_rank": 23
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/protected-persons/apply.html",
+          "section": "Who counts as a dependent child Your child (or the child of your spouse/common-law partner) can be considered a dependent child if:",
+          "rerank_score": 3.198469638824463,
+          "bm25_rank": 6,
+          "dense_rank": 31
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5772-application-sponsor-parents-grandparents.html",
+          "section": "Who should be included in the sponsorship application?",
+          "rerank_score": 1.9150829315185547,
+          "bm25_rank": 31,
+          "dense_rank": 21
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5599-humanitarian-compassionate-considerations-february-4-2016-temporary-public-policy-nationals-haiti-zimbabwe.html",
+          "section": "Generic Application Form for Canada (IMM 0008)",
+          "rerank_score": 1.0653051137924194,
+          "bm25_rank": 36,
+          "dense_rank": 17
+        }
+      ],
+      "hit_at_6": false,
+      "first_hit_rank": null,
+      "candidate_hit": false,
+      "timings_ms": {
+        "embed": 15.623700019204989,
+        "bm25": 66.6835000156425,
+        "dense": 18.35990001563914,
+        "fetch": 5.291099980240688,
+        "rerank": 821.5008999977726,
+        "total": 940.2144999767188
+      },
+      "scored_candidates": [
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5289-sponsor-your-spouse-common-law-partner-conjugal-partner-dependent-child-complete-guide.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-5289-sponsor-your-spouse-common-law-partner-conjugal-partner-dependent-child-complete-gu-964014f9:8:3",
+          "rrf_rank": 9,
+          "rerank_score": 4.664496421813965
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5289-sponsor-your-spouse-common-law-partner-conjugal-partner-dependent-child-complete-guide.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-5289-sponsor-your-spouse-common-law-partner-conjugal-partner-dependent-child-complete-gu-964014f9:13:2",
+          "rrf_rank": 1,
+          "rerank_score": 4.179802894592285
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/age-limit-requirements-dependent-children.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-age-limit-requirements-dependent-children-6fd2355f:0:0",
+          "rrf_rank": 5,
+          "rerank_score": 3.601619243621826
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship/spouse-partner-children/who-you-can-sponsor.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-family-sponsorship-spouse-partner-children-who-you-can-sponsor-51fee46c:0:1",
+          "rrf_rank": 7,
+          "rerank_score": 3.578580856323242
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/protected-persons/apply.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-protected-persons-apply-7cecf54b:1:0",
+          "rrf_rank": 8,
+          "rerank_score": 3.198469638824463
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/protected-persons/apply.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-protected-persons-apply-7cecf54b:3:1",
+          "rrf_rank": 10,
+          "rerank_score": 3.198469638824463
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/age-limit-requirements-dependent-children.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-age-limit-requirements-dependent-children-6fd2355f:1:2",
+          "rrf_rank": 2,
+          "rerank_score": 2.710935115814209
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5772-application-sponsor-parents-grandparents.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-5772-application-sponsor-parents-grandparents-bf74f63e:6:2",
+          "rrf_rank": 19,
+          "rerank_score": 1.9150829315185547
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/age-limit-requirements-dependent-children.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-age-limit-requirements-dependent-children-6fd2355f:1:0",
+          "rrf_rank": 16,
+          "rerank_score": 1.8246883153915405
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5599-humanitarian-compassionate-considerations-february-4-2016-temporary-public-policy-nationals-haiti-zimbabwe.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-5599-humanitarian-compassionate-considerations-february-4-2016-temporary-public-policy-n-cae3e32e:8:4",
+          "rrf_rank": 18,
+          "rerank_score": 1.0653051137924194
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/age-limit-requirements-dependent-children.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-immigrate-canada-age-limit-requirements-dependent-children-6fd2355f:2:0",
+          "rrf_rank": 3,
+          "rerank_score": 1.0639351606369019
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/imm0008.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-imm0008-4d2678a1:2:0",
+          "rrf_rank": 12,
+          "rerank_score": -0.4393896162509918
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/imm0008.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-imm0008-4d2678a1:8:0",
+          "rrf_rank": 14,
+          "rerank_score": -0.7134512662887573
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5991-pr-pathway-colombian-haitian-venezuelan-nationals.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-5991-pr-pathway-colombian-haitian-venezuelan-nationals-7363c862:4:3",
+          "rrf_rank": 4,
+          "rerank_score": -1.5690137147903442
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-1016-health-care-workers.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-1016-health-care-workers-e8d924b1:10:4",
+          "rrf_rank": 6,
+          "rerank_score": -1.620177984237671
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-0146-afghan-interpreters-extended-family.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-0146-afghan-interpreters-extended-family-6fc6b9c4:6:0",
+          "rrf_rank": 15,
+          "rerank_score": -1.6966335773468018
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-0118-rural-northern-immigration.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-0118-rural-northern-immigration-ee5a9466:6:1",
+          "rrf_rank": 17,
+          "rerank_score": -1.8653596639633179
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-0172-pathway-outside-can-victim-air-disaster.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-0172-pathway-outside-can-victim-air-disaster-304e8bb2:6:4",
+          "rrf_rank": 11,
+          "rerank_score": -2.0233349800109863
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5069-temporary-resident-permanent-resident-pathway.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-5069-temporary-resident-permanent-resident-pathway-110fbdba:6:4",
+          "rrf_rank": 13,
+          "rerank_score": -2.0366761684417725
+        },
+        {
+          "url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5466-atlantic-immigration-pilot-program-atlantic-intermediate-skilled-program.html",
+          "chunk_id": "en-immigration-refugees-citizenship-services-application-application-forms-guides-guide-5466-atlantic-immigration-pilot-program-atlantic-intermediate-skilled-program-19ba327f:6:4",
+          "rrf_rank": 20,
+          "rerank_score": -2.4018216133117676
+        }
+      ],
+      "answer": "Yes. A child who is 22 or older can qualify as a dependant if they have depended on their parent for financial support since before age 22 and cannot financially support themselves because of a mental or physical condition [2]. You can sponsor a child if they are not inadmissible to Canada and qualify as a dependant [3].",
+      "refused": false,
+      "cited_urls": [
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/age-limit-requirements-dependent-children.html",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship/spouse-partner-children/who-you-can-sponsor.html"
+      ],
+      "invalid_citations": [],
+      "invented_urls": [],
+      "citation_hit": false,
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "attempts": [],
+      "input_tokens": 2280,
+      "output_tokens": 645,
+      "llm_ms": 5623.950499983039,
+      "error": null
+    }
+  ]
+}

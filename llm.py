@@ -1,0 +1,339 @@
+"""Send a chat request down the LLM chain (NVIDIA, Google Gemini) and return the first valid answer.
+
+Single process, single user. Not built (add if multiple workers or paid models):
+Redis-shared cooldowns, a circuit breaker, concurrency caps, spend caps.
+"""
+
+import argparse
+import logging
+import os
+import random
+import re
+import time
+from pathlib import Path
+
+import openai
+
+from ingest import load_env_file
+
+ENV_PATH = Path(__file__).resolve().parent / ".env"
+
+PROVIDERS = {
+    "nvidia": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY"),
+    "google": ("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY"),
+}
+DEFAULT_CHAIN = [
+    ("nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b"),
+    ("nvidia", "minimaxai/minimax-m3.1-flash"),
+    ("nvidia", "moonshotai/kimi-k3.1-pro"),
+    ("google", "gemini-4-hydrogen"),
+    ("google", "gemini-3.8-flash"),
+    ("google", "gemini-3.5-flash-lite"),
+]
+# From NVIDIA's request samples. Merged per model; never overrides model/messages/max_tokens/timeout.
+MODEL_PARAMS = {
+    "nvidia/nemotron-3.5-super-vl-120b-a12b": {"extra_body": {"chat_template_kwargs": {"enable_thinking": True}}},
+    "moonshotai/kimi-k3.1-pro": {"reasoning_effort": "low"},
+}
+CHAIN_ENV = "LLM_CHAIN"  # optional override: "provider:model,provider:model"
+
+MAX_TOKENS = 8192  # reasoning models: thinking shares the output budget; 4096 cut answers off
+REQUEST_TIMEOUT_SECONDS = 60
+NVIDIA_MIN_INTERVAL_SECONDS = 1.6  # stays under NVIDIA's 40/min (may be account-wide)
+RETRY_JITTER_SECONDS = (1.0, 1.5)
+RATE_LIMIT_COOLDOWN_SECONDS = 60  # when a 429 has no usable Retry-After
+RETIRED_COOLDOWN_SECONDS = 6 * 60 * 60  # 404 / 410: free model ids get retired without notice
+BAD_KEY_COOLDOWN_SECONDS = 24 * 60 * 60  # 401 / 403
+RETIRED_STATUSES = (404, 410)
+BAD_KEY_STATUSES = (401, 403)
+TIMEOUT_STATUS = 408
+SERVER_ERROR_MIN = 500
+MAX_TRIES_TRANSIENT = 2  # first try + one retry on 408 / 5xx / connection errors
+ALLOWED_ROLES = ("user", "assistant")
+THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+THINK_OPEN = "<think>"
+PING_SYSTEM = "You are a test."
+PING_USER = "Reply with exactly: OK"
+PING_PREVIEW_CHARS = 40
+MS_PER_SECOND = 1000
+
+log = logging.getLogger("llm")
+
+_env_loaded = False
+_clients: dict[str, openai.OpenAI] = {}
+_blocked_until: dict[tuple[str, str], float] = {}  # (provider, model) -> unix time
+_skip_logged: set[str] = set()
+_last_nvidia_call = 0.0  # time.monotonic() of the last nvidia request
+
+
+def _load_env() -> None:
+    global _env_loaded
+    if not _env_loaded:
+        load_env_file(ENV_PATH)
+        _env_loaded = True
+
+
+def _api_key(provider: str) -> str | None:
+    _load_env()
+    key = os.environ.get(PROVIDERS[provider][1], "").strip()
+    if not key and provider not in _skip_logged:
+        log.warning("%s not set, skipping %s", PROVIDERS[provider][1], provider)
+        _skip_logged.add(provider)
+    return key or None
+
+
+def parse_chain(spec: str) -> list[tuple[str, str]]:
+    chain = []
+    for item in spec.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        if ":" not in item:
+            raise ValueError(f"{CHAIN_ENV} entry {item!r} must be provider:model")
+        provider, model = item.split(":", 1)  # first ":" only; model ids contain "/"
+        provider, model = provider.strip(), model.strip()
+        if provider not in PROVIDERS:
+            raise ValueError(f"unknown provider {provider!r} in {CHAIN_ENV}; known: {', '.join(PROVIDERS)}")
+        if not model:
+            raise ValueError(f"{CHAIN_ENV} entry {item!r} has no model")
+        chain.append((provider, model))
+    if not chain:
+        raise ValueError(f"{CHAIN_ENV} is set but lists no models")
+    return chain
+
+
+def get_chain() -> list[tuple[str, str]]:
+    _load_env()
+    spec = os.environ.get(CHAIN_ENV, "").strip()
+    return parse_chain(spec) if spec else list(DEFAULT_CHAIN)
+
+
+def _client(provider: str, api_key: str) -> openai.OpenAI:
+    if provider not in _clients:
+        _clients[provider] = openai.OpenAI(
+            base_url=PROVIDERS[provider][0],
+            api_key=api_key,
+            max_retries=0,  # SDK retries would stack with our failover and burn free-tier quota
+            timeout=REQUEST_TIMEOUT_SECONDS,
+        )
+    return _clients[provider]
+
+
+def _wait_for_nvidia_slot() -> None:
+    global _last_nvidia_call
+    wait = NVIDIA_MIN_INTERVAL_SECONDS - (time.monotonic() - _last_nvidia_call)
+    if wait > 0:
+        time.sleep(wait)
+    _last_nvidia_call = time.monotonic()
+
+
+def _check_messages(messages: list[dict]) -> None:
+    for index, message in enumerate(messages):
+        if message.get("role") not in ALLOWED_ROLES:
+            raise TypeError(f"message {index} role must be one of {ALLOWED_ROLES}, got {message.get('role')!r}")
+        if not isinstance(message.get("content"), str):
+            raise TypeError(f"message {index} content must be a string")
+
+
+def _strip_reasoning(message) -> tuple[str, str | None]:
+    """Return (content without reasoning, where reasoning appeared: 'field', 'think_tags' or None)."""
+    source = None
+    if getattr(message, "reasoning_content", None) or getattr(message, "reasoning", None):
+        source = "field"  # separate reasoning field: ignored
+    content = message.content or ""
+    if THINK_BLOCK_RE.search(content):
+        content = THINK_BLOCK_RE.sub("", content)
+        source = source or "think_tags"
+    if THINK_OPEN in content:
+        # unclosed <think>: everything after it is reasoning that was cut off
+        content = content[: content.index(THINK_OPEN)]
+        source = source or "think_tags"
+    return content.strip(), source
+
+
+def _call_model_detailed(
+    provider: str, model: str, system: str, messages: list[dict], max_tokens: int
+) -> tuple[dict, str | None]:
+    _check_messages(messages)
+    api_key = _api_key(provider)
+    if api_key is None:
+        raise RuntimeError(f"{PROVIDERS[provider][1]} not set")
+    request = {
+        **MODEL_PARAMS.get(model, {}),
+        "model": model,
+        "messages": [{"role": "system", "content": system}, *messages],
+        "max_tokens": max_tokens,
+        "timeout": REQUEST_TIMEOUT_SECONDS,
+    }
+    if provider == "nvidia":
+        _wait_for_nvidia_slot()
+    started = time.perf_counter()
+    completion = _client(provider, api_key).chat.completions.create(**request)
+    latency_ms = (time.perf_counter() - started) * MS_PER_SECOND
+    if not completion.choices:
+        raise ValueError("no choices")
+    choice = completion.choices[0]
+    content, reasoning_source = _strip_reasoning(choice.message)
+    usage = completion.usage
+    result = {
+        "content": content,
+        "reasoning_present": reasoning_source is not None,
+        "finish_reason": choice.finish_reason,
+        "provider": provider,
+        "model": model,
+        "input_tokens": getattr(usage, "prompt_tokens", None),
+        "output_tokens": getattr(usage, "completion_tokens", None),
+        "latency_ms": latency_ms,
+    }
+    return result, reasoning_source
+
+
+def call_model(provider: str, model: str, system: str, messages: list[dict], max_tokens: int) -> dict:
+    """One request to one model, no failover. messages: user/assistant turns only."""
+    return _call_model_detailed(provider, model, system, messages, max_tokens)[0]
+
+
+def _retry_after_seconds(error: openai.APIStatusError) -> float:
+    value = error.response.headers.get("retry-after") if error.response is not None else None
+    try:
+        return max(float(value), 0.0)
+    except (TypeError, ValueError):
+        return RATE_LIMIT_COOLDOWN_SECONDS
+
+
+def _log_attempt(provider: str, model: str, status: str, latency_ms: float, result: dict | None = None) -> None:
+    log.info(
+        "provider=%s model=%s status=%s latency_ms=%.0f input_tokens=%s output_tokens=%s",
+        provider,
+        model,
+        status,
+        latency_ms,
+        result["input_tokens"] if result else None,
+        result["output_tokens"] if result else None,
+    )
+
+
+def _builtin_invalid_reason(result: dict) -> str | None:
+    if not result["content"]:
+        return "invalid_output(empty)"
+    if result["finish_reason"] == "length":
+        return "invalid_output(length)"
+    return None
+
+
+def _try_model(provider, model, system, messages, max_tokens, validate) -> tuple[dict | None, str]:
+    """Return (result, "ok") on success or (None, failure reason)."""
+    for attempt in range(1, MAX_TRIES_TRANSIENT + 1):
+        started = time.perf_counter()
+        try:
+            result = call_model(provider, model, system, messages, max_tokens)
+        except openai.APIStatusError as error:
+            status = error.status_code
+            _log_attempt(provider, model, str(status), (time.perf_counter() - started) * MS_PER_SECOND)
+            if status == 429:
+                _blocked_until[(provider, model)] = time.time() + _retry_after_seconds(error)
+                return None, "429"
+            if status in RETIRED_STATUSES:
+                _blocked_until[(provider, model)] = time.time() + RETIRED_COOLDOWN_SECONDS
+                return None, f"{status}_retired"
+            if status in BAD_KEY_STATUSES:
+                _blocked_until[(provider, model)] = time.time() + BAD_KEY_COOLDOWN_SECONDS
+                return None, f"{status}_bad_key"
+            if status == TIMEOUT_STATUS or status >= SERVER_ERROR_MIN:
+                if attempt < MAX_TRIES_TRANSIENT:
+                    time.sleep(random.uniform(*RETRY_JITTER_SECONDS))
+                    continue
+                return None, str(status)
+            return None, str(status)  # other 4xx: skip for this call only
+        except openai.APIConnectionError as error:
+            _log_attempt(provider, model, type(error).__name__, (time.perf_counter() - started) * MS_PER_SECOND)
+            if attempt < MAX_TRIES_TRANSIENT:
+                time.sleep(random.uniform(*RETRY_JITTER_SECONDS))
+                continue
+            return None, "connection_error"
+        except ValueError:
+            _log_attempt(provider, model, "no_choices", (time.perf_counter() - started) * MS_PER_SECOND)
+            return None, "no_choices"
+
+        invalid = _builtin_invalid_reason(result)
+        if invalid:
+            _log_attempt(provider, model, invalid, result["latency_ms"], result)
+            return None, invalid
+        if validate is not None:
+            try:
+                validate(result["content"])
+            except Exception as error:  # validate() rejects by raising anything
+                _log_attempt(provider, model, "validate_failed", result["latency_ms"], result)
+                return None, f"validate_failed({type(error).__name__})"
+        _log_attempt(provider, model, "ok", result["latency_ms"], result)
+        return result, "ok"
+    raise AssertionError("unreachable")
+
+
+def complete(system: str, messages: list[dict], validate=None, max_tokens: int = MAX_TOKENS) -> dict:
+    """Try the chain top to bottom; return the first valid answer plus "attempts" (earlier failures)."""
+    _check_messages(messages)
+    chain = get_chain()
+    usable = [(provider, model) for provider, model in chain if _api_key(provider)]
+    if not usable:
+        raise RuntimeError("no LLM configured: set NVIDIA_API_KEY and/or GEMINI_API_KEY in .env")
+    errors: list[str] = []
+    for provider, model in usable:
+        if _blocked_until.get((provider, model), 0) > time.time():
+            errors.append(f"{provider}:{model}=cooldown")
+            continue
+        result, reason = _try_model(provider, model, system, messages, max_tokens, validate)
+        if result is not None:
+            return {**result, "attempts": errors}
+        errors.append(f"{provider}:{model}={reason}")
+    raise RuntimeError("All models failed: " + ", ".join(errors))
+
+
+def ping() -> None:
+    """Call each chain model once, separately (no failover)."""
+    rows = []
+    for provider, model in get_chain():
+        if _api_key(provider) is None:
+            rows.append((provider, model, "skipped(no key)", "", "", "", "", ""))
+            continue
+        try:
+            result, source = _call_model_detailed(
+                provider, model, PING_SYSTEM, [{"role": "user", "content": PING_USER}], MAX_TOKENS
+            )
+        except openai.APIStatusError as error:
+            rows.append((provider, model, f"error {error.status_code}", "", "", "", "", ""))
+            continue
+        except (openai.APIConnectionError, ValueError) as error:
+            rows.append((provider, model, f"error {type(error).__name__}", "", "", "", "", ""))
+            continue
+        status = _builtin_invalid_reason(result) or "ok"
+        rows.append(
+            (
+                provider,
+                model,
+                f"{status} ({result['finish_reason']})",
+                f"{result['latency_ms']:.0f}",
+                f"{result['input_tokens']}/{result['output_tokens']}",
+                str(result["reasoning_present"]),
+                source or "none",
+                repr(result["content"][:PING_PREVIEW_CHARS]),
+            )
+        )
+    header = ("provider", "model", "status (finish)", "latency_ms", "in/out tok", "reasoning", "where", "content[:40]")
+    widths = [max(len(str(row[i])) for row in [header, *rows]) for i in range(len(header))]
+    for row in [header, *rows]:
+        print("  ".join(str(value).ljust(width) for value, width in zip(row, widths)))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="LLM client with failover")
+    parser.add_argument("--ping", action="store_true", help="call each chain model once (no failover)")
+    args = parser.parse_args()
+    if not args.ping:
+        parser.error("nothing to do; use --ping")
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    ping()
+
+
+if __name__ == "__main__":
+    main()

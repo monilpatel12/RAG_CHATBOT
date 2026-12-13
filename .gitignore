@@ -1,0 +1,25 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.Python
+*.egg-info/
+.scrapy/
+
+data/raw/*
+!data/raw/.gitkeep
+data/clean/*
+!data/clean/.gitkeep
+
+# Secrets: any env file except the template
+.env.*
+!.env.example
+
+# Over GitHub's 100 MB limit; regenerate with chunk.py
+data/chunks.jsonl
+
+# Eval resume checkpoints
+eval/*.partial.jsonl
+
+desktop.ini
