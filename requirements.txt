@@ -1,12 +1,22 @@
-scrapy
-beautifulsoup4
-trafilatura
-PyMuPDF
-psycopg[binary]
-qdrant-client
-fastembed
-# BAAI/bge-base-en-v1.5
-tiktoken
+# Project venv: .venv-gpu (Python 3.11). Install with:
+#   .venv-gpu\Scripts\python.exe -m pip install -r requirements.txt
+# Never add fastembed or onnxruntime here: fastembed-gpu and onnxruntime-gpu replace them.
+# onnxruntime-gpu 1.26.0 is the newest build for CUDA 12 (NVIDIA driver 566.07 here); 1.28+ needs CUDA 13.
+# PyMuPDF depends on the CPU "onnxruntime", which overwrites the GPU build. After installing, always run:
+#   .venv-gpu\Scripts\python.exe -m pip uninstall -y onnxruntime
+#   .venv-gpu\Scripts\python.exe -m pip install --force-reinstall --no-deps onnxruntime-gpu==1.26.0
+# pip check then reports "pymupdf requires onnxruntime": expected, onnxruntime-gpu provides the same module.
+scrapy==2.20.0
+beautifulsoup4==4.12.2
+trafilatura==2.4.0
+PyMuPDF==2.1
+protego==0.7.0
+psycopg[binary]==3.3.9
+qdrant-client==1.20.0
+onnxruntime-gpu[cuda,cudnn]==1.26.0
+fastembed-gpu==0.9.1
+# Embeddings: BAAI/bge-base-en-v1.5 (collection ircc_chunks); experiment: Qwen/Qwen3-Embedding-0.6B (ircc_chunks_qwen3)
+tiktoken==0.14.0
 requests
-streamlit
+streamlit==1.62.0
 openai==3.62.2

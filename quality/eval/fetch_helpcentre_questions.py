@@ -1,4 +1,4 @@
-"""Build eval/questions.json from real IRCC HelpCentre questions.
+"""Build quality/eval/questions.json from real IRCC HelpCentre questions.
 
 Each HelpCentre answer page (answer.asp?qnum=...) has the question as its <h1> and links
 to the canada.ca pages the answer relies on. Those links are the "gold" URLs for Recall@6.
@@ -11,17 +11,18 @@ import argparse
 import json
 import os
 import random
+import re
 import sys
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urljoin, urlsplit, urlunsplit
 
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString
 from protego import Protego
 
 EVAL_DIR = Path(__file__).resolve().parent
-ROOT = EVAL_DIR.parent
+ROOT = EVAL_DIR.parents[1]  # project root (quality/eval/ is in quality/)
 QUESTIONS_PATH = EVAL_DIR / "questions.json"
 
 HELPCENTRE_ROOT = "https://ircc.canada.ca/english/helpcentre/"
@@ -41,6 +42,17 @@ GOLD_PAGE_PREFIX = "/en/immigration-refugees-citizenship/"
 GOLD_EXCLUDED_PREFIX = "/en/immigration-refugees-citizenship/corporate/"
 GOLD_PDF_PREFIX = "/content/dam/ircc/"
 GOLD_PDF_LANGUAGE_PART = "/english/"
+
+ANSWER_KEY = "official_answer"
+ANSWER_END_CLASS = "pagedetails"  # feedback widget and "Date modified"; nothing after it is answer text
+ANSWER_SKIPPED_TAGS = ("form", "script", "style", "noscript", "template")
+ANSWER_BLOCK_TAGS = (
+    "p", "li", "ul", "ol", "dt", "dd", "td", "th", "h2", "h3", "h4", "h5", "h6",
+    "summary", "details", "blockquote", "figcaption", "caption", "section", "div", "main",
+)  # fmt: skip
+SEE_ALSO_RE = re.compile(r"see also\s*:?", re.IGNORECASE)
+SEE_ALSO_MAX_PLAIN_CHARS = 30  # unlinked text allowed per piece of a link list, e.g. "(PDF, 1.2 MB)"
+THIN_ANSWER_CHARS = 80
 
 
 def canonicalize(url: str) -> str:
@@ -136,12 +148,57 @@ def answer_urls(fetcher: Fetcher, topics: list[str]) -> dict[str, str]:
     return answers
 
 
-def read_answer(fetcher: Fetcher, url: str) -> tuple[str, list[str]]:
-    main = main_region(fetcher.get(url), url)
+def question_heading(main, url: str) -> tuple:
+    """(<h1> tag, its text with whitespace collapsed)."""
     heading = main.find("h1")
     if heading is None or not heading.get_text(strip=True):
         raise ValueError(f"no question <h1> in {url}")
-    question = " ".join(heading.get_text(" ", strip=True).split())
+    return heading, " ".join(heading.get_text(" ", strip=True).split())
+
+
+def without_see_also(pieces: list[tuple]) -> list[tuple]:
+    """Cut a closing "See also" list. A "See also" followed by real text is part of the answer and stays."""
+    marks = [i for i, (_, text, _) in enumerate(pieces) if SEE_ALSO_RE.fullmatch(text.strip())]
+    if not marks:
+        return pieces
+    tail = pieces[marks[-1] + 1 :]
+    only_links = all(linked or len(text.strip()) <= SEE_ALSO_MAX_PLAIN_CHARS for _, text, linked in tail)
+    return pieces[: marks[-1]] if only_links else pieces
+
+
+def extract_answer(main, heading) -> str:
+    """Text in <main> after the <h1>, one line per block, whatever the wrapper elements are."""
+    for line_break in main.find_all("br"):
+        line_break.replace_with("\n")
+    pieces: list[tuple] = []  # (nearest block element, text, inside a link)
+    for node in heading.find_all_next(string=True):
+        parents = list(node.parents)
+        if not any(parent is main for parent in parents):
+            break  # past the end of <main>
+        if any(ANSWER_END_CLASS in (parent.get("class") or []) for parent in parents):
+            break
+        if type(node) is not NavigableString or any(parent is heading for parent in parents):
+            continue  # comments, scripts, the question itself
+        if any(parent.name in ANSWER_SKIPPED_TAGS for parent in parents):
+            continue
+        block = next(parent for parent in parents if parent.name in ANSWER_BLOCK_TAGS)
+        if not node.strip() and not (pieces and pieces[-1][0] is block):
+            continue  # whitespace between blocks; inside a block it separates words
+        pieces.append((block, str(node), any(parent.name == "a" for parent in parents)))
+    lines: list[str] = []
+    previous = None
+    for block, text, _ in without_see_also(pieces):
+        if block is previous:
+            lines[-1] += text
+        else:
+            lines.append(text)
+        previous = block
+    return "\n".join(" ".join(line.split()) for line in lines)
+
+
+def read_answer(fetcher: Fetcher, url: str) -> tuple[str, list[str]]:
+    main = main_region(fetcher.get(url), url)
+    _, question = question_heading(main, url)
     gold: dict[str, None] = {}
     for tag in main.find_all("a", href=True):
         link = canonicalize(urljoin(url, tag["href"]))
@@ -209,19 +266,72 @@ def recompute_in_corpus(path: Path) -> None:
         print(f"  {question_id}: {str(old).lower()} -> {str(new).lower()}")
 
 
+def fetch_official_answer(fetcher: Fetcher, record: dict) -> str:
+    url = record["source_url"]
+    main = main_region(fetcher.get(url), url)
+    heading, question = question_heading(main, url)
+    if question != record["question"]:
+        raise ValueError(f"page <h1> is now {question!r}")
+    answer = extract_answer(main, heading)
+    if not answer:
+        raise ValueError("answer text is empty")
+    return answer
+
+
+def add_answers(path: Path) -> None:
+    """Store official_answer for every question that has none. No other field changes."""
+    records = load_questions(path)
+    no_source = [record["id"] for record in records if not record.get("source_url")]
+    if no_source:
+        raise ValueError(f"{path} has no source_url for: {', '.join(no_source)}")
+    todo = [record for record in records if not record.get(ANSWER_KEY)]
+    failed: list[str] = []
+    added = 0
+    try:
+        fetcher = Fetcher() if todo else None
+        for count, record in enumerate(todo, start=1):
+            try:
+                record[ANSWER_KEY] = fetch_official_answer(fetcher, record)
+            except (PermissionError, RuntimeError, ValueError, requests.RequestException) as error:
+                failed.append(record["id"])
+                print(f"failed {record['id']}: {error}")
+                continue
+            added += 1
+            print(f"fetched {count} / {len(todo)}: {record['id']}")
+    finally:
+        if added:  # also after Ctrl+C, so a re-run only fetches the rest
+            write_questions(path, records)
+    thin = [r["id"] for r in records if r.get(ANSWER_KEY) and len(r[ANSWER_KEY]) < THIN_ANSWER_CHARS]
+    print(f"added: {added}")
+    print(f"skipped (already had an answer): {len(records) - len(todo)}")
+    print(f"failed: {len(failed)} {' '.join(failed)}")
+    print(f"answers under {THIN_ANSWER_CHARS} characters: {len(thin)} {' '.join(thin)}")
+    if failed:
+        raise SystemExit(1)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build eval/questions.json from IRCC HelpCentre")
+    parser = argparse.ArgumentParser(description="Build quality/eval/questions.json from IRCC HelpCentre")
     parser.add_argument("--target", type=int, default=TARGET_QUESTIONS, help="questions to keep")
     parser.add_argument("--max-topics", type=int, help="only read this many topic pages (quick test)")
     parser.add_argument("--out", type=Path, default=QUESTIONS_PATH)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--recompute-in-corpus",
         action="store_true",
         help="only refresh in_corpus in --out against the current corpus (no web requests)",
     )
+    mode.add_argument(
+        "--add-answers",
+        action="store_true",
+        help=f"only fetch the missing {ANSWER_KEY} texts for the questions already in --out",
+    )
     args = parser.parse_args()
     if args.recompute_in_corpus:
         recompute_in_corpus(args.out)
+        return
+    if args.add_answers:
+        add_answers(args.out)
         return
     if args.target < 1:
         raise ValueError("--target must be >= 1")

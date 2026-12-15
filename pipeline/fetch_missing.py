@@ -11,8 +11,8 @@ from urllib.parse import urlsplit, urlunsplit
 import requests
 from protego import Protego
 
-MISSING_PATH = Path(__file__).resolve().parent / "data" / "missing_urls.txt"
-RAW_DIR = Path(__file__).resolve().parent / "data" / "raw"
+MISSING_PATH = Path(__file__).resolve().parents[1] / "data" / "missing_urls.txt"
+RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 ROBOTS_URL = "https://www.canada.ca/robots.txt"
 USER_AGENT = (
     "IRCC-RAG-bot/1.0 (research crawl; respects robots.txt; "

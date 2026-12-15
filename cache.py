@@ -8,6 +8,7 @@ import re
 
 from psycopg.types.json import Jsonb
 
+from quality.guardrails import REDACTED
 from ingest import embed_texts, load_config, postgres_connect
 
 # bge similarity cannot separate paraphrases from different questions (PROJECT_CONTEXT, Dec 8):
@@ -140,9 +141,15 @@ def get_cached_answer(query: str) -> dict | None:
 
 
 def store_answer(query: str, answer: dict) -> None:
-    """Store a generated answer, unless it has invalid citations or invented URLs."""
+    """Store a generated answer, unless a guardrail blocked or replaced it, or it has invalid citations or
+    invented URLs. query must be the redacted standalone question (generate.py), so personal details never
+    reach Postgres."""
     if not query or not query.strip():
         raise ValueError("query is empty")
+    guardrail = answer["guardrail"]
+    if guardrail is not None and guardrail["action"] != REDACTED:  # only redacted answers are cached
+        log.info("not caching: guardrail %s %s", guardrail["name"], guardrail["action"])
+        return
     if answer["invalid_citations"] or answer["invented_urls"]:
         log.warning(
             "not caching: %d invalid citations, %d invented urls",

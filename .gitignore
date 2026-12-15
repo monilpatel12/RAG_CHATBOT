@@ -1,6 +1,7 @@
 .env
 .venv/
 venv/
+.venv-gpu/
 __pycache__/
 *.py[cod]
 .Python
@@ -20,6 +21,6 @@ data/clean/*
 data/chunks.jsonl
 
 # Eval resume checkpoints
-eval/*.partial.jsonl
+quality/eval/*.partial.jsonl
 
 desktop.ini

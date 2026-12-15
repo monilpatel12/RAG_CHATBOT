@@ -11,8 +11,8 @@ import pymupdf
 import trafilatura
 from bs4 import BeautifulSoup, NavigableString
 
-RAW_DIR = Path(__file__).resolve().parent / "data" / "raw"
-CLEAN_DIR = Path(__file__).resolve().parent / "data" / "clean"
+RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
+CLEAN_DIR = Path(__file__).resolve().parents[1] / "data" / "clean"
 
 TITLE_SUFFIX = " - Canada.ca"
 CHROME_TAGS = ("nav", "footer", "header", "script", "style", "noscript")

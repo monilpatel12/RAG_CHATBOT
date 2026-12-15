@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
+from py_rust_stemmers import SnowballStemmer
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointIdsList, PointStruct, VectorParams
 
@@ -32,8 +34,12 @@ UPSERT_BATCH_SIZE = 256
 # Chunks per ONNX forward pass. Memory grows with batch x 512 x 512 per attention
 # layer, so FastEmbed's default of 256 can use many GB of RAM.
 EMBED_BATCH_SIZE = 32
-# CPU threads for ONNX; leaves the rest of the machine usable during ingest.
+# CPU threads for ONNX (ONNX_DEVICE=cpu only); leaves the rest of the machine usable during ingest.
 EMBED_THREADS = 8
+# Where the ONNX models (embedder, reranker) run: env ONNX_DEVICE, "cuda" or "cpu".
+ONNX_DEVICE_ENV = "ONNX_DEVICE"
+DEFAULT_ONNX_DEVICE = "cuda"
+ONNX_PROVIDERS = {"cuda": "CUDAExecutionProvider", "cpu": "CPUExecutionProvider"}
 SCROLL_PAGE_SIZE = 1000
 DELETE_BATCH_SIZE = 1000
 TEXT_HASH_KEY = "text_sha256"
@@ -62,6 +68,14 @@ ENV_KEYS = (
     "QDRANT_HTTP_PORT",
 )
 TOKEN_RE = re.compile(r"[a-z0-9]+")
+STOPWORDS = frozenset(
+    "a an the and or but if of to in on at for from by with as is are was were be been do does did can could "
+    "should would will shall may might must i me my we our you your he she it its they them their this that these "
+    "those what which who whom how when where why am not no so than then there here have has had about into".split()
+)
+STEMMER = SnowballStemmer("english")
+
+log = logging.getLogger("ingest")
 
 
 def load_env_file(path: Path) -> None:
@@ -197,10 +211,16 @@ def tokenize(text: str) -> list[str]:
     return TOKEN_RE.findall(text.lower())
 
 
+def tokenize_stemmed(text: str) -> list[str]:
+    """tokenize(), minus stopwords, stemmed: "applying for permits" -> ["appli", "permit"]."""
+    return STEMMER.stem_words([token for token in tokenize(text) if token not in STOPWORDS])
+
+
 class Bm25Index:
-    def __init__(self, rows: list[tuple[str, str]]) -> None:
+    def __init__(self, rows: list[tuple[str, str]], tokenizer=tokenize) -> None:
+        self.tokenizer = tokenizer  # the documents and the query must use the same one
         self.chunk_ids = [chunk_id for chunk_id, _ in rows]
-        self.docs = [tokenize(text) for _, text in rows]
+        self.docs = [tokenizer(text) for _, text in rows]
         self.doc_len = [len(doc) for doc in self.docs]
         total = sum(self.doc_len)
         if not self.docs or total == 0:
@@ -217,9 +237,11 @@ class Bm25Index:
                 self.df[token] = self.df.get(token, 0) + 1
 
     def search(self, query: str, top_k: int) -> list[str]:
-        tokens = tokenize(query)
+        tokens = self.tokenizer(query)
         if not tokens:
-            raise ValueError("query has no tokens")
+            if self.tokenizer is tokenize:
+                raise ValueError("query has no tokens")
+            return []  # only stopwords; dense search still answers
         scored: list[tuple[float, int]] = []
         for index, counts in enumerate(self.tf):
             score = 0.0
@@ -238,22 +260,66 @@ class Bm25Index:
         return [self.chunk_ids[index] for _, index in scored[:top_k]]
 
 
-_embedder = None
+_cuda_dlls_loaded = False
+_embedders: dict = {}  # model name -> loaded TextEmbedding
 
 
-def embed_texts(texts: list[str]) -> list[list[float]]:
-    global _embedder
-    if not texts:
-        raise ValueError("no texts to embed")
-    if _embedder is None:
+def onnx_device() -> str:
+    """ONNX_DEVICE from the environment: "cuda" (default) or "cpu"."""
+    device = os.environ.get(ONNX_DEVICE_ENV, DEFAULT_ONNX_DEVICE).strip().lower()
+    if device not in ONNX_PROVIDERS:
+        raise ValueError(f"{ONNX_DEVICE_ENV} must be one of {', '.join(ONNX_PROVIDERS)}, got {device!r}")
+    return device
+
+
+def onnx_options(threads: int) -> dict:
+    """Keyword arguments for a FastEmbed model on ONNX_DEVICE. For cuda, loads the CUDA/cuDNN DLLs once."""
+    global _cuda_dlls_loaded
+    device = onnx_device()
+    provider = ONNX_PROVIDERS[device]
+    if device == "cpu":
+        return {"providers": [provider], "threads": threads}
+    import onnxruntime
+
+    if not _cuda_dlls_loaded:
+        onnxruntime.preload_dlls()  # CUDA and cuDNN DLLs from the nvidia-*-cu12 pip packages in the venv
+        _cuda_dlls_loaded = True
+    if provider not in onnxruntime.get_available_providers():
+        raise RuntimeError(
+            f"{provider} not available; use .venv-gpu (onnxruntime-gpu), or set {ONNX_DEVICE_ENV}=cpu"
+        )
+    return {"providers": [provider]}
+
+
+def check_onnx_provider(model, model_name: str) -> None:
+    """Raise if CUDA was asked for but onnxruntime fell back to the CPU (it does so without an error)."""
+    in_use = model.model.model.get_providers()  # FastEmbed wrapper -> ONNX model -> InferenceSession
+    wanted = ONNX_PROVIDERS[onnx_device()]
+    if in_use[0] != wanted:
+        raise RuntimeError(f"{model_name}: asked for {wanted}, but onnxruntime uses {in_use}")
+    log.info("%s runs on %s", model_name, in_use[0])
+
+
+def _get_embedder(model_name: str):
+    if model_name not in _embedders:
+        options = onnx_options(EMBED_THREADS)
         from fastembed import TextEmbedding
 
-        _embedder = TextEmbedding(model_name=EMBEDDING_MODEL, threads=EMBED_THREADS)
-    vectors = [vector.tolist() for vector in _embedder.embed(texts, batch_size=EMBED_BATCH_SIZE)]
+        embedder = TextEmbedding(model_name=model_name, **options)
+        check_onnx_provider(embedder, model_name)
+        _embedders[model_name] = embedder
+    return _embedders[model_name]
+
+
+def embed_texts(texts: list[str], model_name: str = EMBEDDING_MODEL) -> list[list[float]]:
+    if not texts:
+        raise ValueError("no texts to embed")
+    embedder = _get_embedder(model_name)
+    vectors = [vector.tolist() for vector in embedder.embed(texts, batch_size=EMBED_BATCH_SIZE)]
     if len(vectors) != len(texts):
         raise RuntimeError("embedding count does not match texts")
     if not vectors[0]:
-        raise RuntimeError(f"{EMBEDDING_MODEL} returned an empty vector")
+        raise RuntimeError(f"{model_name} returned an empty vector")
     return vectors
 
 
@@ -302,6 +368,12 @@ def delete_stale_rows(conn, wanted: dict[str, str]) -> int:
         deleted = cur.rowcount
     conn.commit()
     return deleted
+
+
+def postgres_chunk_count(conn) -> int:
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) AS n FROM chunks")
+        return int(cur.fetchone()["n"])
 
 
 def postgres_bm25_rows(conn) -> list[tuple[str, str]]:
@@ -359,9 +431,11 @@ def store_qdrant(client: QdrantClient, chunks: list[dict], vectors: list[list[fl
         client.upsert(collection_name=COLLECTION_NAME, points=points[start : start + UPSERT_BATCH_SIZE])
 
 
-def dense_search(client: QdrantClient, vector: list[float], top_k: int) -> list[str]:
+def dense_search(
+    client: QdrantClient, vector: list[float], top_k: int, collection: str = COLLECTION_NAME
+) -> list[str]:
     found = client.query_points(
-        collection_name=COLLECTION_NAME,
+        collection_name=collection,
         query=vector,
         limit=top_k,
         with_payload=True,
@@ -404,6 +478,17 @@ def fetch_chunks(conn, chunk_ids: list[str]) -> list[dict]:
     if missing:
         raise RuntimeError(f"postgres is missing chunk_id values: {', '.join(missing)}")
     return [by_id[chunk_id] for chunk_id in chunk_ids]
+
+
+def fetch_urls(conn, chunk_ids: list[str]) -> dict[str, str]:
+    """chunk_id -> url, in one query and without loading the texts."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT chunk_id, url FROM chunks WHERE chunk_id = ANY(%s)", (chunk_ids,))
+        urls = {row["chunk_id"]: row["url"] for row in cur.fetchall()}
+    missing = [chunk_id for chunk_id in chunk_ids if chunk_id not in urls]
+    if missing:
+        raise RuntimeError(f"postgres is missing chunk_id values: {', '.join(missing)}")
+    return urls
 
 
 def print_results(rows: list[dict]) -> None:
@@ -489,6 +574,8 @@ def query_mode(query: str) -> None:
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    log.setLevel(logging.INFO)  # shows the device each model runs on
     parser = argparse.ArgumentParser(description="Store chunks or run hybrid retrieval")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--ingest", action="store_true")

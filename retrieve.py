@@ -1,25 +1,48 @@
-"""Hybrid retrieval: BM25 + dense -> RRF -> cross-encoder rerank -> per-URL cap."""
+"""Hybrid retrieval: BM25 + dense -> RRF -> per-page cap -> near-duplicate collapse (optional)
+-> cross-encoder rerank (optional) -> per-URL cap."""
 
+# NEAR_DUPLICATE_JACCARD = 0.75 (Dec 14, top 20 fused candidates of 40 eval questions + the PGWP query, word diffs):
+# every pair >= 0.75 was one template with only the subject swapped (college, program, form, country), like the
+# "PGWP eligibility: <college>" notices (0.74-0.93); the highest pair with different content was 0.736 (CIT 0301 vs
+# CIT 0533 document lists). The Collège Ellis notices (0.57-0.70 to the others) stay separate.
+
+import logging
+import re
 import sys
 import threading
 import time
 
 import rerank as reranker
 from ingest import (
-    BM25_TOP_K,
-    DENSE_TOP_K,
     Bm25Index,
     dense_search,
     embed_texts,
     fetch_chunks,
+    fetch_urls,
     load_config,
+    onnx_device,
     postgres_bm25_rows,
+    postgres_chunk_count,
     postgres_connect,
     qdrant_client,
     reciprocal_rank_fusion,
+    tokenize,
+    tokenize_stemmed,
 )
 
 # Defaults. configure() may override them before the first warm_up()/retrieve().
+BM25_TOKENIZERS = {"raw": tokenize, "stemmed": tokenize_stemmed}
+BM25_TOKENIZER = "stemmed"  # judged eval Dec 14 (Step E, n=98)
+SEARCH_DEPTH = 200  # results taken from BM25, and from dense, before RRF; judged eval Dec 14 (Step E, n=98)
+# At most this many chunks of each URL (best RRF first) before the cut to RERANK_CANDIDATES; None = no cap.
+CANDIDATE_CHUNKS_PER_PAGE = 1  # judged eval Dec 14 (Step E, n=98), as one_chunk_per_page=True
+# "keep": candidates as they are. "collapse": skip a candidate whose text is a near-duplicate of one kept.
+NEAR_DUPLICATE_MODES = ("keep", "collapse")
+NEAR_DUPLICATES = "keep"
+NEAR_DUPLICATE_JACCARD = 0.75  # chosen from data, see top of file
+SHINGLE_WORDS = 3  # word n-gram size for the Jaccard similarity
+TOKEN_RE = re.compile(r"[a-z0-9]+")
+NO_RERANKER = "none"  # as rerank_model: keep the RRF order, rerank_score is None
 # RRF-fused chunks sent to the reranker.
 RERANK_CANDIDATES = 20  # eval Dec 8: R@6 0.466 vs 0.411 baseline; ~0.65 s rerank vs ~19 s
 FINAL_TOP_K = 6
@@ -29,18 +52,46 @@ MAX_CHUNKS_PER_URL = 1  # eval Dec 8: R@6 0.466 vs 0.411 baseline; ~0.65 s reran
 # BM25, the reranker and the stored chunks never get it. FastEmbed 0.9.1 does not add it.
 QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
 USE_QUERY_INSTRUCTION = True  # eval Dec 8: R@6 0.466 vs 0.411 baseline; ~0.65 s rerank vs ~19 s
+# Dense embedding choices. query_prefix goes on the query only (if use_query_instruction);
+# documents were embedded without a prefix (ingest.py for bge-base, pipeline/embed_gpu.py for qwen3).
+EMBEDDINGS = {
+    "bge-base": {
+        "model": "BAAI/bge-base-en-v1.5",
+        "collection": "ircc_chunks",
+        "query_prefix": QUERY_INSTRUCTION,
+        "fix_command": r".venv-gpu\Scripts\python.exe ingest.py --ingest",
+    },
+    "qwen3": {
+        "model": "Qwen/Qwen3-Embedding-0.6B",
+        "collection": "ircc_chunks_qwen3",
+        "query_prefix": (
+            "Instruct: Given a question about Canadian immigration, retrieve passages from IRCC web pages "
+            "that answer the question\nQuery:"
+        ),
+        "fix_command": r".venv-gpu\Scripts\python.exe pipeline\embed_gpu.py",
+    },
+}
+EMBEDDING = "qwen3"  # judged eval Dec 14 (Step E, n=98): Answered@6 69 vs 65 for bge-base (same search + reranker)
 WARM_UP_TEXT = "warm up"
 
 last_timings: dict[str, float] = {}  # seconds per stage of the last retrieve() call
 last_candidate_urls: list[str] = []  # urls of all fused candidates, RRF order, before rerank
-last_scored_candidates: list[dict] = []  # every reranked candidate: url, chunk_id, rrf_rank, rerank_score
+last_scored_candidates: list[dict] = []  # every candidate, best first: url, chunk_id, rrf_rank, rerank_score
+last_collapsed: int = 0  # candidates skipped as near-duplicates in the last retrieve() call
 bm25_build_seconds: float | None = None  # time to build the BM25 index (once per process)
 
 _settings = {
     "rerank_candidates": RERANK_CANDIDATES,
     "max_chunks_per_url": MAX_CHUNKS_PER_URL,
     "use_query_instruction": USE_QUERY_INSTRUCTION,
+    "bm25_tokenizer": BM25_TOKENIZER,
+    "search_depth": SEARCH_DEPTH,
+    "candidate_chunks_per_page": CANDIDATE_CHUNKS_PER_PAGE,
+    "near_duplicates": NEAR_DUPLICATES,
+    "use_reranker": True,
+    "embedding": EMBEDDING,
 }
+_UNSET = object()  # configure(): candidate_chunks_per_page not given (None means "no cap")
 _started = False  # set once warm_up()/retrieve() has run; configure() is refused after that
 _config = None
 _qdrant = None
@@ -50,39 +101,92 @@ _bm25_lock = threading.Lock()
 
 def configure(
     *,
+    embedding: str | None = None,
     rerank_model: str | None = None,
     rerank_candidates: int | None = None,
     max_chunks_per_url: int | None = None,
     use_query_instruction: bool | None = None,
+    bm25_tokenizer: str | None = None,
+    search_depth: int | None = None,
+    candidate_chunks_per_page=_UNSET,
+    near_duplicates: str | None = None,
+    one_chunk_per_page: bool | None = None,
 ) -> None:
-    """Override defaults. Must be called before the first warm_up() or retrieve()."""
+    """Override defaults. Must be called before the first warm_up() or retrieve(). rerank_model may be "none".
+
+    candidate_chunks_per_page: int >= 1, or None for no cap. one_chunk_per_page is its old alias
+    (True -> 1, False -> None); passing both is an error.
+    """
     if _started:
         raise RuntimeError("configure() must be called before the first warm_up() or retrieve()")
+    if one_chunk_per_page is not None:
+        if not isinstance(one_chunk_per_page, bool):
+            raise ValueError(f"one_chunk_per_page must be a bool, got {one_chunk_per_page!r}")
+        if candidate_chunks_per_page is not _UNSET:
+            raise ValueError("pass candidate_chunks_per_page or one_chunk_per_page, not both")
+        candidate_chunks_per_page = 1 if one_chunk_per_page else None
+    if candidate_chunks_per_page is not _UNSET and candidate_chunks_per_page is not None and (
+        type(candidate_chunks_per_page) is not int or candidate_chunks_per_page < 1
+    ):
+        raise ValueError(f"candidate_chunks_per_page must be an int >= 1 or None, got {candidate_chunks_per_page!r}")
+    if near_duplicates is not None and near_duplicates not in NEAR_DUPLICATE_MODES:
+        raise ValueError(f"near_duplicates must be one of {', '.join(NEAR_DUPLICATE_MODES)}, got {near_duplicates!r}")
     if rerank_candidates is not None and (not isinstance(rerank_candidates, int) or rerank_candidates < FINAL_TOP_K):
         raise ValueError(f"rerank_candidates must be an int >= {FINAL_TOP_K}, got {rerank_candidates!r}")
-    if max_chunks_per_url is not None and (not isinstance(max_chunks_per_url, int) or max_chunks_per_url < 1):
+    if max_chunks_per_url is not None and (type(max_chunks_per_url) is not int or max_chunks_per_url < 1):
         raise ValueError(f"max_chunks_per_url must be an int >= 1, got {max_chunks_per_url!r}")
     if use_query_instruction is not None and not isinstance(use_query_instruction, bool):
         raise ValueError(f"use_query_instruction must be a bool, got {use_query_instruction!r}")
+    if bm25_tokenizer is not None and bm25_tokenizer not in BM25_TOKENIZERS:
+        raise ValueError(f"bm25_tokenizer must be one of {', '.join(BM25_TOKENIZERS)}, got {bm25_tokenizer!r}")
+    if search_depth is not None and (type(search_depth) is not int or search_depth < FINAL_TOP_K):
+        raise ValueError(f"search_depth must be an int >= {FINAL_TOP_K}, got {search_depth!r}")
+    if embedding is not None and embedding not in EMBEDDINGS:
+        raise ValueError(f"embedding must be one of {', '.join(EMBEDDINGS)}, got {embedding!r}")
     if rerank_model is not None:
-        reranker.set_model(rerank_model)
+        if rerank_model != NO_RERANKER:
+            reranker.set_model(rerank_model)
+        _settings["use_reranker"] = rerank_model != NO_RERANKER
     if rerank_candidates is not None:
         _settings["rerank_candidates"] = rerank_candidates
     if max_chunks_per_url is not None:
         _settings["max_chunks_per_url"] = max_chunks_per_url
     if use_query_instruction is not None:
         _settings["use_query_instruction"] = use_query_instruction
+    if bm25_tokenizer is not None:
+        _settings["bm25_tokenizer"] = bm25_tokenizer
+    if search_depth is not None:
+        _settings["search_depth"] = search_depth
+    if candidate_chunks_per_page is not _UNSET:
+        _settings["candidate_chunks_per_page"] = candidate_chunks_per_page
+    if near_duplicates is not None:
+        _settings["near_duplicates"] = near_duplicates
+    if embedding is not None:
+        _settings["embedding"] = embedding
 
 
 def current_settings() -> dict:
     """The values actually in use (after configure())."""
+    embedding = _embedding()
     return {
-        "RERANK_MODEL": reranker.model_name(),
+        "EMBEDDING": _settings["embedding"],
+        "EMBEDDING_MODEL": embedding["model"],
+        "COLLECTION": embedding["collection"],
+        "DEVICE": onnx_device(),
+        "RERANK_MODEL": reranker.model_name() if _settings["use_reranker"] else NO_RERANKER,
         "RERANK_CANDIDATES": _settings["rerank_candidates"],
         "MAX_CHUNKS_PER_URL": _settings["max_chunks_per_url"],
         "USE_QUERY_INSTRUCTION": _settings["use_query_instruction"],
+        "BM25_TOKENIZER": _settings["bm25_tokenizer"],
+        "SEARCH_DEPTH": _settings["search_depth"],
+        "CANDIDATE_CHUNKS_PER_PAGE": _settings["candidate_chunks_per_page"],
+        "NEAR_DUPLICATES": _settings["near_duplicates"],
         "FINAL_TOP_K": FINAL_TOP_K,
     }
+
+
+def _embedding() -> dict:
+    return EMBEDDINGS[_settings["embedding"]]
 
 
 def _get_config() -> dict:
@@ -107,7 +211,7 @@ def _get_bm25_index(conn) -> Bm25Index:
             rows = postgres_bm25_rows(conn)
             if not rows:
                 raise ValueError("postgres has no chunks; run ingest.py --ingest first")
-            _bm25_index = Bm25Index(rows)
+            _bm25_index = Bm25Index(rows, BM25_TOKENIZERS[_settings["bm25_tokenizer"]])
             bm25_build_seconds = time.perf_counter() - started
     return _bm25_index
 
@@ -117,7 +221,25 @@ def _rank_lookup(chunk_ids: list[str]) -> dict[str, int]:
 
 
 def _dense_query_text(query: str) -> str:
-    return QUERY_INSTRUCTION + query if _settings["use_query_instruction"] else query
+    return _embedding()["query_prefix"] + query if _settings["use_query_instruction"] else query
+
+
+def _embed_query(text: str) -> list[float]:
+    return embed_texts([text], model_name=_embedding()["model"])[0]
+
+
+def _check_collection(conn) -> None:
+    """The chosen collection must exist and hold one point per Postgres chunk."""
+    embedding = _embedding()
+    collection = embedding["collection"]
+    client = _get_qdrant()
+    fix = f"run: {embedding['fix_command']}"
+    if not client.collection_exists(collection):
+        raise RuntimeError(f"Qdrant collection {collection} does not exist; {fix}")
+    points = client.count(collection, exact=True).count
+    chunks = postgres_chunk_count(conn)
+    if points != chunks:
+        raise RuntimeError(f"Qdrant collection {collection} has {points} points but Postgres has {chunks} chunks; {fix}")
 
 
 def _cap_per_url(scored: list[dict], max_per_url: int, top_k: int) -> list[dict]:
@@ -134,19 +256,96 @@ def _cap_per_url(scored: list[dict], max_per_url: int, top_k: int) -> list[dict]
     return kept
 
 
+def _ordered_candidate_ids(conn, bm25_ids: list[str], dense_ids: list[str]) -> list[str]:
+    """All RRF-fused chunk_ids, best first, at most candidate_chunks_per_page per URL. Not cut."""
+    fused_ids = reciprocal_rank_fusion([bm25_ids, dense_ids], len(bm25_ids) + len(dense_ids))
+    cap = _settings["candidate_chunks_per_page"]
+    if cap is None:
+        return fused_ids
+    urls = fetch_urls(conn, fused_ids)
+    kept: list[str] = []
+    per_url: dict[str, int] = {}
+    for chunk_id in fused_ids:
+        url = urls[chunk_id]
+        if per_url.get(url, 0) < cap:
+            per_url[url] = per_url.get(url, 0) + 1
+            kept.append(chunk_id)
+    return kept
+
+
+def shingles(text: str) -> set[tuple[str, ...]]:
+    """Word SHINGLE_WORDS-grams of the lowercased [a-z0-9]+ tokens (empty if fewer tokens)."""
+    tokens = TOKEN_RE.findall(text.lower())
+    return {tuple(tokens[i : i + SHINGLE_WORDS]) for i in range(len(tokens) - SHINGLE_WORDS + 1)}
+
+
+def text_similarity(text_a: str, shingles_a: set, text_b: str, shingles_b: set) -> float:
+    """1.0 for identical text; else word-3-gram Jaccard. A text too short for shingles (e.g. mostly
+    non-Latin script) only matches an identical text."""
+    if text_a == text_b:
+        return 1.0
+    if not shingles_a or not shingles_b:
+        return 0.0
+    return len(shingles_a & shingles_b) / len(shingles_a | shingles_b)
+
+
+def _collapse_near_duplicates(conn, ordered_ids: list[str], limit: int) -> tuple[list[dict], int]:
+    """Walk best first, fetching `limit` chunks per batch; skip a chunk whose text is a near-duplicate
+    (similarity >= NEAR_DUPLICATE_JACCARD) of one already kept. Stop at `limit` kept.
+    Returns the kept chunks and how many were skipped."""
+    kept: list[dict] = []
+    kept_texts: list[tuple[str, set]] = []
+    skipped = 0
+    for start in range(0, len(ordered_ids), limit):
+        for chunk in fetch_chunks(conn, ordered_ids[start : start + limit]):
+            text = chunk["text"]
+            chunk_shingles = shingles(text)
+            if any(
+                text_similarity(text, chunk_shingles, other_text, other_shingles) >= NEAR_DUPLICATE_JACCARD
+                for other_text, other_shingles in kept_texts
+            ):
+                skipped += 1
+                continue
+            kept.append(chunk)
+            kept_texts.append((text, chunk_shingles))
+            if len(kept) == limit:
+                return kept, skipped
+    return kept, skipped
+
+
+def _candidates(conn, bm25_ids: list[str], dense_ids: list[str]) -> tuple[list[dict], int]:
+    """Up to rerank_candidates chunks, best RRF first, and how many near-duplicates were skipped."""
+    limit = _settings["rerank_candidates"]
+    ordered_ids = _ordered_candidate_ids(conn, bm25_ids, dense_ids)
+    if _settings["near_duplicates"] == "keep":
+        return fetch_chunks(conn, ordered_ids[:limit]), 0
+    return _collapse_near_duplicates(conn, ordered_ids, limit)
+
+
+def _score(query: str, chunks: list[dict]) -> list[dict]:
+    """Chunks with rerank_score, best first. Without a reranker: RRF order and rerank_score None."""
+    if not _settings["use_reranker"]:
+        return [{**chunk, "rerank_score": None} for chunk in chunks]
+    return reranker.rerank(query, chunks, top_k=len(chunks)) if chunks else []
+
+
 def warm_up() -> None:
-    """Load the embedder, the reranker and the BM25 index."""
+    """Check the collection, then load the embedder, the reranker (if used) and the BM25 index."""
     global _started
     _started = True
-    embed_texts([WARM_UP_TEXT])
-    reranker.rerank(WARM_UP_TEXT, [{"text": WARM_UP_TEXT}], 1)
     with postgres_connect(_get_config()) as conn:
+        _check_collection(conn)
+        _embed_query(WARM_UP_TEXT)
+        _score(WARM_UP_TEXT, [{"text": WARM_UP_TEXT}])
         _get_bm25_index(conn)
 
 
 def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
-    """Return up to top_k reranked chunks (per-URL capped) with bm25_rank, dense_rank, rrf_rank, rerank_score."""
-    global last_timings, last_candidate_urls, last_scored_candidates, _started
+    """Return up to top_k chunks (per-URL capped) with bm25_rank, dense_rank, rrf_rank, rerank_score.
+
+    rrf_rank is the position among the candidates (after the per-page cap and any near-duplicate collapse).
+    """
+    global last_timings, last_candidate_urls, last_scored_candidates, last_collapsed, _started
     if not query or not query.strip():
         raise ValueError("query is empty")
     _started = True
@@ -154,22 +353,20 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
     started = time.perf_counter()
 
     step = time.perf_counter()
-    vector = embed_texts([_dense_query_text(query)])[0]
+    vector = _embed_query(_dense_query_text(query))
     timings["embed"] = time.perf_counter() - step
 
     with postgres_connect(_get_config()) as conn:
         step = time.perf_counter()
-        bm25_ids = _get_bm25_index(conn).search(query, BM25_TOP_K)
+        bm25_ids = _get_bm25_index(conn).search(query, _settings["search_depth"])
         timings["bm25"] = time.perf_counter() - step
 
         step = time.perf_counter()
-        dense_ids = dense_search(_get_qdrant(), vector, DENSE_TOP_K)
+        dense_ids = dense_search(_get_qdrant(), vector, _settings["search_depth"], _embedding()["collection"])
         timings["dense"] = time.perf_counter() - step
 
-        fused_ids = reciprocal_rank_fusion([bm25_ids, dense_ids], _settings["rerank_candidates"])
-
         step = time.perf_counter()
-        chunks = fetch_chunks(conn, fused_ids)
+        chunks, collapsed = _candidates(conn, bm25_ids, dense_ids)  # "fetch" includes the collapse
         timings["fetch"] = time.perf_counter() - step
 
     bm25_ranks = _rank_lookup(bm25_ids)
@@ -181,7 +378,7 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
     last_candidate_urls = [chunk["url"] for chunk in chunks]
 
     step = time.perf_counter()
-    scored = reranker.rerank(query, chunks, top_k=len(chunks)) if chunks else []
+    scored = _score(query, chunks)
     timings["rerank"] = time.perf_counter() - step
     last_scored_candidates = [
         {
@@ -196,26 +393,30 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
 
     timings["total"] = time.perf_counter() - started
     last_timings = timings
+    last_collapsed = collapsed
     return results
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    logging.getLogger("ingest").setLevel(logging.INFO)  # shows the device each model runs on
     if len(sys.argv) != 2 or not sys.argv[1].strip():
-        raise SystemExit('usage: py -3.11 retrieve.py "question text"')
+        raise SystemExit(r'usage: .venv-gpu\Scripts\python.exe retrieve.py "question text"')
     query = sys.argv[1]
 
     started = time.perf_counter()
     warm_up()
-    print(f"warm-up (embedder + reranker + BM25): {(time.perf_counter() - started) * 1000:.0f} ms")
+    print(f"warm-up (collection check + embedder + BM25 + reranker if used): {(time.perf_counter() - started) * 1000:.0f} ms")
     print(f"BM25 index build: {bm25_build_seconds * 1000:.0f} ms")
     print(f"settings: {current_settings()}")
 
     results = retrieve(query)
     print(f"query: {query}")
-    print(f"candidates reranked: {len(last_scored_candidates)}")
+    print(f"candidates: {len(last_scored_candidates)}, near-duplicates skipped: {last_collapsed}")
     for rank, chunk in enumerate(results, start=1):
+        score = "none" if chunk["rerank_score"] is None else f"{chunk['rerank_score']:.3f}"
         print(
-            f"{rank}. score={chunk['rerank_score']:.3f} bm25={chunk['bm25_rank']} "
+            f"{rank}. score={score} bm25={chunk['bm25_rank']} "
             f"dense={chunk['dense_rank']} rrf={chunk['rrf_rank']}\n"
             f"   {chunk['url']}\n"
             f"   section: {chunk['section']}"

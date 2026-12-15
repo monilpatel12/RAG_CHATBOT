@@ -1,0 +1,1097 @@
+[
+  {
+    "id": "hc-1076",
+    "question": "How do I withdraw my Express Entry profile?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1076&top=29",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "To withdraw your profile:\nOn the main page of your account, go to the section “View the applications you submitted”\nClick on the orange “Withdraw profile” button\nUnder the heading “What would you like to do today?” below the “Warning!” text, click on the orange “Continue” button."
+  },
+  {
+    "id": "hc-1366",
+    "question": "Can I sponsor a child who is over the age limit for a dependant?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1366&top=14",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship/spouse-partner-children.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "On October 24, 2017, the age limit for dependants changed from “under 19” to “under 22.” You can sponsor a child who is 22 years of age or older if they meet both of these requirements:\nthey have depended on their parents for financial support since before the age of 22, and\nthey are unable to financially support themselves because of a mental or physical condition\nUse our online tool to check if your child qualifies as a dependant."
+  },
+  {
+    "id": "hc-484",
+    "question": "I want to study in Canada for less than 6 months. Do I need a study permit?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=484&top=15",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/eligibility.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/workers-study-without-study-permit.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "You don’t need a study permit if your program or course is less than 6 months. However, getting a study permit when you don’t need one has benefits.\nYou still need a valid travel document (electronic travel authorization or visitor visa) to come to Canada. You must get a study permit if you want to study for longer than 6 months.\nWorkers in Canada who can study without a study permit\nYou may be eligible to study without a study permit for 6 months or less while you work. To be eligible\nyou must hold a valid work permit\nyour study program must be 6 months or less in length\nLearn more about the temporary public policy."
+  },
+  {
+    "id": "hc-448",
+    "question": "Is it legal to provide false information on my immigration or citizenship application, if a representative advises me to do so?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=448&top=7",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/protect-fraud/document-misrepresentation.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigration-citizenship-representative/learn-about-representatives.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/protect-fraud.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/protect-fraud/internet-email-telephone.html"
+    ],
+    "in_corpus": true
+  },
+  {
+    "id": "hc-518",
+    "question": "How can I extend my stay in Canada or change my immigration status?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=518&top=15",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/application-apply-work-permit-student-guide.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "To change your immigration status—from full-time student to full-time worker, for example—or to extend your stay in Canada, you must submit an application."
+  },
+  {
+    "id": "hc-942",
+    "question": "What should I do if my employer wants me to continue working after my International Experience Canada work permit expires?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=942&top=25",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/extend-change.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "You can only extend your International Experience Canada work permit in very specific situations. Find out if you can extend your work permit."
+  },
+  {
+    "id": "hc-1560",
+    "question": "I live abroad and applied online. How will I get my citizenship certificate?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1560&top=5",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If you asked for an electronic certificate (e-certificate) in your application\nA link with instructions to access to your e-certificate will be available in your IRCC secure account(opens in a new tab) .\nIf you asked for a paper certificate in your application\nIf your mailing address is in the United States, we’ll mail your citizenship certificate to the address in your application.\nIf your mailing address is outside Canada and the United States\nwe will not send the certificate directly to you\nwhen you apply online, you can choose the Canadian embassy, high commission or consulate office near you\nSome of these offices do not have citizenship services. If the office that you want is not on the list in your online application, you have 2 options:\nchoose a different office, for example, the next closest office to your region, or\ncontact the office in your area to help you choose\nwe’ll send the certificate to the office you choose\nthe office will contact you and tell you how to get your certificate"
+  },
+  {
+    "id": "hc-437",
+    "question": "I am a business visitor and I do not need a visa. What documents should I bring, if any?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=437&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/business/checklists.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "You may not need a visa, but you may need an Electronic Travel Authorization (eTA). Find out if you need an eTA.\nWhen you arrive in Canada, you must show to the border services officer several documents. These documents include, but are not limited to:\nthe passport you used to apply for your eTA\na passport or travel document that is valid for your entire stay and guarantees re-entry to your country of origin\na letter of support from your parent company and a letter of invitation from the Canadian host company\nother documents such as warranty or service agreements, contracts, etc. if relevant to the visit\n24-hour contact details of your business host in Canada\nproof that you have enough money for both your stay in Canada and your return home\nPlease see Business visitors: Checklists for details."
+  },
+  {
+    "id": "hc-1534",
+    "question": "My status as a worker has expired and I forgot to renew it. What should I do?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1534&top=28",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/restore.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "Find out what to do if your work permit has expired."
+  },
+  {
+    "id": "hc-934",
+    "question": "Can I have both a study permit and a work permit under International Experience Canada?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=934&top=25",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/invitations-apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/extend/after-apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/workers-study-without-study-permit.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Yes. You can have two valid permits at the same time under International Experience Canada (IEC). If you receive an invitation to apply, you can apply for an IEC work permit even if you have a valid study permit. You can also apply for a study permit if you have a valid work permit through IEC.\nIEC is not meant for foreign youth who plan to study in Canada for more than 6 months during their IEC participation. If you want to study in Canada for more than 6 months, you must apply for a study permit.\nWorkers who can study without a study permit\nYou may also be eligible to study without a study permit if you are in either of the following situations:\nYou have a valid work permit that was issued on or before June 7, 2023.\nYou were issued a letter on or before June 7, 2023, authorizing you to work while we process your work permit application.\nYou can use this letter if you’re waiting for a decision on your work permit extension.\nNote that you’re not eligible if you applied for a new IEC participation and are waiting for a decision.\nFind out if you’re eligible."
+  },
+  {
+    "id": "hc-514",
+    "question": "I am an international student in Canada. How can I apply to become a permanent resident?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=514&top=15",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility/canadian-experience-class.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility/federal-skilled-workers.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/eligibility.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/submit-profile.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility/criteria-comprehensive-ranking-system.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "There are several permanent resident categories that you may fit into, including the Canadian Experience Class, the Federal Skilled Worker Program, and the Provincial Nominee Program.\nSome of those categories require eligible Canadian work experience. If you want to work in Canada after you graduate from your studies, you must apply for a work permit under the Post-Graduation Work Permit Program.\nNote: Completing an Express Entry profile is the first step to immigrate to Canada permanently as a skilled worker. Completing an Express Entry profile does not guarantee that you will receive an Invitation to Apply for permanent residence. An Invitation to Apply for permanent residence will be based on your score and rank in the Express Entry pool using the Comprehensive Ranking System."
+  },
+  {
+    "id": "hc-176",
+    "question": "What is an open work permit?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=176&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/work-permit-types.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/employers-non-compliant.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "An open work permit lets you work for any employer.\nOpen work permits are not job-specific, so your employer doesn’t need\na labour market impact assessment from Employment and Social Development Canada\nproof that they’ve submitted an offer of employment through the Employer Portal and paid the employer compliance fee\nYou can only get an open work permit in specific situations. Answer a few questions to find out if you’re eligible for an open work permit.\nEven with an open work permit, you can’t work for an employer that either\nis listed as ineligible on the list of employers who have failed to comply with the conditions, or\nregularly offers striptease, erotic dance or escort services, or erotic massages\nOpen work permit restrictions\nYou may have restrictions listed on your open work permit. Restrictions can include things like\nthe type of job you can hold\nExample: You may need a medical exam to work in some jobs.\nthe location you can work\nExample: If you have an open work permit under the provincial nominee class, you may only be able to work in a specific province.\nIf you have a restricted open work permit, your restrictions will be listed on your work permit.\nFees\nIn most cases, you will have to pay the open work permit holder fee at the same time that you pay the work permit fee. Check the fee list for the most up-to-date application fees."
+  },
+  {
+    "id": "hc-304",
+    "question": "If the name of my place of birth has changed, what place of birth should I enter in CAS?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=304&top=3",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/check-status.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/request-amend-record-landing-confirmation-permanent-residence-valid-temporary-resident-documents.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5218-request-amend-record-landing-confirmation-permanent-residence-valid-temporary-resident-documents.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "In Client Application Status (CAS), use the name of your place of birth that appears on your immigration document.\nIf there is an error in the name of your place of birth on your immigration document, fill out a Request to Amend the Record of Landing, Confirmation of Permanent Residence or Valid Temporary Resident Documents form and send it to the IRCC Query Response Centre in Ottawa. You can find the address in the Document Checklist that comes with the application."
+  },
+  {
+    "id": "hc-1463",
+    "question": "I have a confirmation number. Am I guaranteed to get invited to sponsor my parents and grandparents?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1463&top=14",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship/sponsor-parents-grandparents.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/parent-grandparent-super-visa/eligibility.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "No. All potential sponsors who successfully submit an interest to sponsor form receive a confirmation number, but only a certain number are invited to apply each intake. After the interest to sponsor form closes, we review the submissions, remove duplicates and randomize the list. We’ll invite potential sponsors to submit a complete application from this randomized list.\nWhen we invite a group of potential sponsors to submit a complete application, we call this a round of invitations. Depending on when the intake happens in a given year and the number of complete applications we receive, we may do more than 1 round of invitations.\nNot everyone who’s invited to apply submits a complete application by the deadline in their invitation. Because of this, we send more invitations than the application target for a given intake.\nFor the 2025 intake, we invited enough sponsors to receive 10,000 complete applications. When the intake was open, we posted the status of those who were invited to apply on our website. You were able to look up your confirmation number to find out if you were invited to apply.\nIf you were not invited to apply\nIf you’d like your parents and grandparents to come to Canada, the super visa is another option. Your parents and grandparents may be eligible to apply for a super visa to stay in Canada for 5 years at a time."
+  },
+  {
+    "id": "hc-1181",
+    "question": "Can I work while I am waiting to receive my post-graduation work permit?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1181&top=15",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/after-you-apply.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "You can work full-time while waiting for a decision on your post-graduation work permit (PGWP) application if, at the time you submitted your application, all of the following applied to your situation:\nYou had a valid study permit.\nYou had completed your program of study.\nYou were eligible to work off campus without a permit.\nYou did not work off campus more than 24 hours a week during academic sessions.\nIf you received the WP-EXT for PGWP (IMM 0127 E) letter\nYou’re authorized to work until a decision is made on your work permit application even if the 180-day validity date has expired. If you need proof of authorization to continue working, you can ask for it by using our web form.\nFind out more about work authorization after submitting a post-graduation work permit application."
+  },
+  {
+    "id": "hc-1652",
+    "question": "Why can’t I save and continue when completing digital forms in the Permanent Residence Portal?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1652&top=23",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/how-to-apply-online.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If the save and continue button is greyed out, make sure you’ve\ncompleted all the required fields\nonly used valid characters\nCheck the portal instructions to make sure you have all the information you need for the forms.\nValid characters\nYou can use these characters and accents in the Permanent Residence Portal:\na-z\né, à, è, ù, â, ê, î, ô, û, é, ï, ö, ü, æ, ç, œ"
+  },
+  {
+    "id": "hc-1260",
+    "question": "Can I be invited to apply if I've lost my username or password?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1260&top=25",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/invitations-apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Yes. If you’re invited to apply, you’ll get an email at the address you provided. The email will say that you have a new message in your account.\nTo accept or decline your invitation, you need to sign in to your account.\nIf you’ve forgotten your password or username, follow these instructions.\nIf you need to create a new account, you’ll need to link your application to your new account. You may need your profile or application number to do this. You can find this number at the end of the subject line of an email we’ve sent you (example: W300027607).\nAfter you change your password or link your application, follow these steps:\nGo back to the main page in your account.\nScroll down to the table under the heading “Continue an application you haven’t submitted.”\nFind the application called\n“Work permit” for International Experience Canada, or\n“Permanent residence” for Express Entry.\nTo accept your invitation to apply, click “Start application.”\nIf there’s no application, you can check the status and messages for your profile under the heading “View the applications you submitted.”"
+  },
+  {
+    "id": "hc-371",
+    "question": "What documents should I send with my application for a citizenship certificate (proof of citizenship)?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=371&top=5",
+    "gold_urls": [
+      "https://www.canada.ca/content/dam/ircc/migration/ircc/english/pdf/kits/citizen/cit0014e-2.pdf"
+    ],
+    "in_corpus": false,
+    "official_answer": "The Document checklist [CIT 0014] (PDF, 0.99 MB) explains\nwhich documents you need to send, based on your situation\nthe required document formats (original or colour copy)\nColour or scanned colour copies of your documents must be clear and easy to read.\nDo not send birth or marriage certificates issued in Quebec before January 1, 1994. For more information, contact the Directeur de l’état civil du Québec.\nIf your documents aren’t in English or French, send us a\ntranslation of the documents\nsworn statement (affidavit) from the person who did the translation, if they’re not a Canadian certified translator\nWe don’t accept translations from the applicant or their family members."
+  },
+  {
+    "id": "hc-343",
+    "question": "Which family members can come with me to Canada when I immigrate?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=343&top=10",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "You can bring family members with you to Canada if they were processed for permanent residence as your dependents. This includes:\nyour spouse or common-law partner\nyour dependent child\nyour spouse or common-law partner’s dependent child\na dependent child of a dependent child\nThe family members that can’t come with you include:\nyour parents\ngrandparents\nbrother or sister\nuncle or aunt\nnephew or niece\nother relatives\nYour dependents can’t arrive in Canada before you. They must arrive with you or after you.\nYou may be able to sponsor them after you immigrate to Canada.\nFind out more about how to sponsor your family."
+  },
+  {
+    "id": "hc-197",
+    "question": "Does each family member applying for a work permit from outside Canada have to fill out a separate application?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=197&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/open-work-permit-spouses-dependent-children/when.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "All applicants must complete and sign their own application, even if they’re travelling to Canada together as a family. A parent or guardian must sign the form for applicants under the age of 18.\nSome family members can apply for an open work permit at the same time as the principal work permit applicant. It depends on the type of worker the principal applicant is.\nFind out when to apply."
+  },
+  {
+    "id": "hc-1092",
+    "question": "I will transit by air through Canada. Do I need an eTA?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1092&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/transit/without-visa/china-transit-eligibility.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/transit/without-visa/eligibility.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Passengers transiting Canada will need an eTA or a visa, regardless of the length of time in Canada.\nTravellers whose planes refuel in Canada going to and from the United States, as well as participants in the China Transit Program and Transit Without Visa Program, do not need to have an eTA or a visa to transit Canada."
+  },
+  {
+    "id": "hc-613",
+    "question": "If I withdraw my application, will I get a refund?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=613&top=4",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/apply-work-permit.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "In most cases, you can only get a refund if you withdraw your application before we start processing it.\nIf we have already start processing your application, we can only refund:\nthe right of permanent residence fee (RPRF)\nthe right of citizenship fee\nthe open work permit fee (for Labor Market Impact Assessment (LMIA) exempt workers only)\nthe employer compliance fee (refunded to the employer), and\nInternational Experience Canada (IEC) fees (See refunds for IEC)\nYou can request a refund online. If we started processing your application, submit your withdrawal request using our web form.\nAfter you submit a request, we will contact you if we need more information and to update you on the status of your request."
+  },
+  {
+    "id": "hc-420",
+    "question": "Do I need a visa if I’m just travelling through Canada on my way to another country?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=420&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/entry-requirements-country.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "The document you need to transit through Canada depends on a few factors, including if you plan to visit Canada.\nYou can answer a few questions to find the document you need to transit through Canada.\nVisa-required travellers\nYou’re considered a visa-required traveller if you’re from a visa-required country.\nYou need a visitor visa if:\nyou visit Canada (even if you’re travelling by air and it’s for less than 48 hours)\nstay in Canada more than 48 hours while transiting, or\nyou’re crossing the border by:\nbus\ncar\ntrain\nboat\ncruise ship\nYou need a transit visa if:\nyour international flight stops at a Canadian airport on its way to another country\nyou’ll be connecting between 2 international flights at a Canadian airport\nyou’ll transit through Canada in 48 hours or less, and\nyou don’t have a valid visitor visa\nVisa-exempt travellers\nYou’re considered a visa-exempt traveller if you’re from an eTA-required country.\nYou need an eTA to transit through Canada by air if you’re from an eTA-required country.\nYou don’t need an eTA if you’re transiting through Canada and you enter by train, bus, boat or cruise ship. You do need to bring the right travel documents."
+  },
+  {
+    "id": "hc-849",
+    "question": "Can I get a refund if I cancel my International Experience Canada work permit application?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=849&top=25",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/after-apply-next-steps.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Yes, you can, but only if we haven’t issued your Port of Entry (POE) letter.\nFind out how to withdraw your application."
+  },
+  {
+    "id": "hc-1523",
+    "question": "How do I fill out and validate IRCC application forms with 2D barcodes?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1523&top=4",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Some of our forms have a Validate button at the top and bottom. We call these forms “2D barcode forms.”\n2D barcode forms help:\nyou make sure that you completed all the required fields\nus process your application faster\nFollow these instructions to complete, sign and submit a 2D barcode form:\nDownload and open the form.\nYou’ll need Acrobat Reader 10 (or higher). If you need help, find out how to download and open forms.\nFill out the form.\nIf you’re not sure about the information you must provide, check your application guide.\nClick the “Validate” button, at the top or bottom of the form.\nYou must always click the Validate button on 2D barcode forms, whether you submit your application online or by mail.\nIf you provided all the information, a new page with barcodes will appear at end of the document. It will look like this:\nIf you’re missing information, the fields you need to fill out will be outlined in red with a description of what is missing.\nIf a barcode does not appear, find out why and how to fix the issue.\nGet ready to submit the form.\nIf you apply online:\nDo not print the 2D barcode form.\nDo not use the “signature panel” button at the top of the application.\nSave the form on your computer in a place you’ll remember.\nUpload the form to your account.\nAfter you upload all the forms for your application, click the “Next” button that appeared below your uploaded documents.\nEnter your name and answer a security question\nThis is your electronic signature.\nIf you apply on paper:\nPrint the application form, including the barcodes on the last page.\nThe barcodes must be clear. Distortions, smudges or fading can cause processing delays.\nFor best results print on white, bond-quality, non-glossy paper using a laser printer.\nSign and date your application in pen.\nPut the page with the barcodes on the top of your application package before mailing it.\nThe mailing instructions are in your application guide."
+  },
+  {
+    "id": "hc-041",
+    "question": "How do I correct an error on my immigration document?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=041&top=12",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/request-amend-record-landing-confirmation-permanent-residence-valid-temporary-resident-documents.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5218-request-amend-record-landing-confirmation-permanent-residence-valid-temporary-resident-documents.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If there is an error on your immigration document:\nreview the application package and complete a Request to Amend Valid Temporary Resident Documents or Information Contained in the Confirmation of Permanent Residence form and\nsend the form to the Operations Support Centre in Ottawa, Ontario\nCheck the guide before you apply to get detailed instructions and to make sure it is possible to correct the error on your immigration document.\nIf you need urgent processing\nIn certain situations, you may qualify for urgent processing.\nIf you qualify for urgent processing, you must:\nclearly mark “URGENT” on your mailing envelope\ninclude proof as to why urgent processing is required\nIf you don’t qualify or don’t provide sufficient proof, your application will be placed in the regular processing queue."
+  },
+  {
+    "id": "hc-1104",
+    "question": "I no longer receive immigration loan statements. Why is that?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1104&top=11",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/refugees/help-within-canada/financial.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "This may happen if you changed your address and you didn’t update your information with us. If you moved, you must contact IRCC-Finance within 10 days to give your new address.\nIf your address has not changed and you are no longer receiving statements, please contact IRCC-Finance.\nToll free: 1-800-667-7301\nHours: Monday to Friday, 8 am to 4 pm (Eastern Standard time)\nPlease have your loan documents on hand when you call.\nEmail: collection@cic.gc.ca"
+  },
+  {
+    "id": "hc-1513",
+    "question": "How can I pay for biometrics after I submitted my application?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1513&top=19",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "To pay for your biometrics fee after you already applied:\nIf you applied online\npay online\nupload your receipt in your IRCC secure account or by using our Web form\nIf you applied on paper\npay online\nupload your receipt using our Web form"
+  },
+  {
+    "id": "hc-1016",
+    "question": "How long can I stay in Canada as a visitor?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1016&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/extend-stay.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Most visitors can stay for up to 6 months in Canada.\nIf you’re allowed to enter Canada, the border services officer may allow you to stay for less or more than 6 months.\nIf that’s the case, they’ll put the date you need to leave by in your passport. They might also give you a document.\nIf you don’t get a stamp in your passport, you can stay for 6 months from the day you entered Canada or until either your passport or biometrics expire, whichever comes first. Super visa holders who enter Canada after June 22, 2023 can stay for up to 5 years.\nIf you need a stamp, you can ask a border services officer for one. If you arrive at an airport that uses primary inspection kiosks, you may ask the border services officer for a stamp after you finish at the kiosk.\nIf you want to stay longer than your authorized stay, you should apply for an extension at least 30 days before the authorized end of your stay."
+  },
+  {
+    "id": "hc-961",
+    "question": "Is there a limit on the number of caregiver applications you accept under the pilots?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=961&top=28",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/caregivers/child-care-home-support-worker/2023-changes.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/caregivers/child-care-home-support-worker.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Yes. We only process up to 5,500 applications each year under the caregiver pilots:\n2,750 applications for the Home Child Care Provider Pilot\n2,750 applications for the Home Support Worker Pilot\nIf your application is incomplete or we receive it after the limit has been reached, we return it to you along with your processing fees.\nThe pilot caps reset on January 1, 2023\nAs of January 1, 2023, you can apply under the 2023 caps for the Home Child Care Provider Pilot and the Home Support Worker Pilot.\nThere are changes for the 2023 application process\nRead all the changes to these pilots before you apply. Make sure you follow our updated instructions.\n2023 application caps\nBefore you apply, make sure you check the latest updates about the cap for the pilot and category you want to apply to."
+  },
+  {
+    "id": "hc-056",
+    "question": "When should I apply for a permanent resident card?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=056&top=10",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/new-immigrants/pr-card/apply-renew-replace.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/check-processing-times.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Canada’s entry requirements are changing\nPermanent residents (PR) of Canada must carry and present their valid PR card or permanent resident travel document (PRTD) when boarding a flight to Canada, or travelling to Canada on any other commercial carrier. If you do not carry your PR card or PRTD, you may not be able to board your flight, train, bus or boat to Canada.\nIt is your responsibility to ensure that your PR card is still valid when you return from travel outside Canada, and to apply for a new PR card when your current card expires.\nIf you are a new immigrant to Canada, you do not need to apply for a permanent resident (PR) card. We will mail your card to you when you get to Canada.\nYou should apply for a PR card if:\nyou plan to travel outside the country and will return to Canada on a commercial vehicle like an airplane, a bus, a train, or a boat;\nyou did not get your PR card after you gave us your Canadian mailing address, and it has been more than 180 days since you provided your address;\nyou need evidence of your PR status;\nyour card was lost, stolen or destroyed and you want a new one;\nyour PR card expires in less than nine months; or\nyou have legally changed your name and need to update the name on your PR card.\nConsult the processing times to see how long it will take to get a PR card."
+  },
+  {
+    "id": "hc-453",
+    "question": "Do I need to use an immigration representative for my citizenship application?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=453&top=7",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides.html"
+    ],
+    "in_corpus": true
+  },
+  {
+    "id": "hc-825",
+    "question": "How can I show proof of income to sponsor my parents and grandparents?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=825&top=14",
+    "gold_urls": [
+      "https://www.canada.ca/content/dam/ircc/migration/ircc/english/pdf/kits/forms/imm5768e.pdf",
+      "https://www.canada.ca/content/dam/ircc/migration/ircc/english/pdf/kits/forms/imm5748e.pdf",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-5772-application-sponsor-parents-grandparents.html",
+      "https://www.canada.ca/content/dam/ircc/migration/ircc/english/pdf/kits/forms/imm5516e.pdf"
+    ],
+    "in_corpus": true,
+    "official_answer": "You must provide your Notice of Assessment from the Canada Revenue Agency (CRA) for each of the three taxation years immediately preceding the date of your application.\nThere are two ways you can do this:\nOption 1) Give us permission to get your tax information directly from CRA\nOn the form Financial Evaluation for Parents and Grandparents Sponsorship [IMM 5768], under question 8, “Sponsor Statement of Consent”:\nCheck “Yes”, and\nProvide your Social Insurance Number (SIN), signature and date.\nOption 2) Send us the paper copies of your Notices of Assessment\nComplete the form Income Sources for the Sponsorship of Parents and Grandparents, and\nInclude the Notices of Assessment with your application package. If you don’t have the paper copies, login to CRA’s My Account to find them online.\nSponsors living in Quebec\nIf we approve your sponsorship application, we’ll instruct you to submit an undertaking application to the Quebec ministry in charge of immigration. This ministry will assess your income.\nDon’t submit your undertaking application to Quebec before we’ve told you to do so. If you don’t wait for our confirmation, Quebec won’t process your application.\nRead the instruction guide for more information about your proof of income.\nIncome Sources for the Sponsorship of Parents and Grandparents\nThe form you need depends on whether you got your 2017 Notice of Assessment. You get it from Canada Revenue Agency after filing your taxes each year."
+  },
+  {
+    "id": "hc-030",
+    "question": "Why can’t I see my application status in the Client Application Status (CAS) tool?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=030&top=3",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/check-status.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship/sponsor-parents-grandparents/after-apply-next-steps.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "There are some reasons why you may not be able to see your case status in the Client Application Status (CAS) tool.\n1. We haven’t started processing your application\nYour status will only show once we start processing your application. There’s a delay between the date we receive your application and the date we open and process it.\n2. The tool doesn’t support your application type\nThe CAS tool can’t track all application types. You may need to check your status a different way.\nWe have a few accounts for tracking applications. The one you need to use depends on how and what you applied for.\nFind out how to check your application status.\n3. We removed your application from the tool\nAfter we make a decision, we eventually remove your application from the CAS tool. The length of time depends on the type of application.\nPermanent resident applications: 180 days after you arrive in Canada\nPermanent resident card applications: 30 days after you get your card\nCitizenship applications: 180 days after we make a decision\nVisa applications: 365 days after you were refused, you withdrew or your application expired\n4. You entered the wrong personal information\nMake sure the information you enter matches your passport or identity documents.\n5. There is a temporary technical issue\nYou won’t be able to access online services if there’s system maintenance.\n6. You’re using a web browser we don’t support.\nTry using\nEdge\nFirefox\nSafari\nChrome\n7. You’re not the sponsor or principal applicant on the application\nFor sponsorship applications, you can only check the application status for your part of the application.\nThe sponsor can only see the sponsorship part of the application\nThe person being sponsored can only see the permanent residence part of the application\nIf you’re a sponsor and want to check the status of the person you’re sponsoring, you must first request access to their information.\n8. The information was changed on your sponsorship application\nIf you were able to see the status of your sponsorship application but no longer can, find out why.\n9. You appealed a decision on your sponsorship application\nBecause the appeal process is complex, CAS doesn’t show the status of an appeal for a refused family class application. This is true whether the appeal was filed by the sponsor or by the person being sponsored. The sponsor will get a letter about the status of the appeal."
+  },
+  {
+    "id": "hc-164",
+    "question": "I have received a Canadian job offer. What documents do I need from my future employer?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=164&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-foreign-worker/temporary/find-need-labour-market-impact-assessment.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/work-permit-types/apply-foreign-mission-government-organization.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "In most cases, the employer must send you:\nthe job offer and a Labour Market Impact Assessment (LMIA) number; or\nthe offer of employment number.\nOnce you have one of these numbers, you can apply to get, extend or modify a work permit.\nIf the employer is LMIA-exempt, find out how to get a work permit for these jobs.\nIf you apply for an open work permit, you don’t need to provide any documents from an employer."
+  },
+  {
+    "id": "hc-1306",
+    "question": "Which work permit fees do I have to pay?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1306&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-foreign-worker/temporary/international-mobility-program.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-foreign-worker/temporary/find-need-labour-market-impact-assessment/employer-compliance-exemptions.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "In most cases, both workers and employers must pay fees before a work permit can be issued.\nCheck the fee list for the most up-to-date application fees.\nWorkers\nIf you are applying for an employer-specific work permit, you must pay the work permit processing fee.\nIf you are applying for an open work permit, you usually have to pay the open work permit holder fee and the work permit processing fee at the same time.\nEmployers\nIf you need a Labour Market Impact Assessment (LMIA), you usually need to pay a processing fee to Employment and Social Development Canada. In this case, don’t need to pay the employer compliance fee.\nIf you don’t need an LMIA, you have to pay the employer compliance fee when you submit the offer of employment using the Employer Portal.\nSome employers don’t need to pay the employer compliance fee. Find out if you are exempt."
+  },
+  {
+    "id": "hc-1380",
+    "question": "Who is eligible for two-week work permit processing?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1380&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/come-canada-tool.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/become-candidate/eligibility/find-national-occupation-code.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/work-permit-types.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/work-permit-types/apply-foreign-mission-government-organization.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Processing delays for GSS applications\nProcessing times for GSS applications continue to be affected by\nthe number of applications we’ve already received\nan increase in applications as health and travel restrictions lift in Canada and around the world\nIt will probably take more than 2 weeks to process your GSS application. We’re continuing to recover so we can return to 2-week processing.\nThe Global Skills Strategy (GSS) can help you get to work in Canada faster by offering two-week processing times on eligible work permit applications.\nTo be eligible, you must be applying online from outside Canada in one of these situations:\nSituation one\nYour employer has a positive Global Talent Stream (GTS) (Category A or B) Labour Market Impact Assessment (LMIA) from Employment and Social Development Canada (ESDC) for your position.\nIn this situation, you must tell us you are applying using a GTS LMIA when you complete your eligibility check. Otherwise, we won’t recognize you as a GSS applicant.\nSituation two\nYou:\nhave an offer of employment from an employer who is exempt from the Labour Market Impact Assessment (LMIA) process\nhave an occupation that is under TEER 0 or TEER 1 of the National Occupational Classification (NOC)\nare applying for an employer-specific work permit\nSome employers don’t need to submit an offer of employment or pay the employer compliance fee. Find out how to get a work permit for these jobs.\nFind out how to apply for two-week processing if you are eligible."
+  },
+  {
+    "id": "hc-024",
+    "question": "Can I get my citizenship application processed urgently?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=024&top=5",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/become-canadian-citizen/apply/urgently.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/resume-canadian-citizenship/apply/urgently.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/renounce-canadian-citizenship/apply/urgently.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadians/adopt-child-abroad/processes/choose-process/citizenship/apply/urgent.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Yes, we can process applications for citizenship services urgently in some situations.\nWe’ll review your application to see if it qualifies. Even if you qualify, we can’t guarantee we’ll process your application urgently.\nFind out when and how to apply urgently to\nbecome a Canadian citizen (grant of citizenship)\nget a Canadian citizenship certificate (proof of Canadian citizenship)\nask for a search of citizenship records\nresume your Canadian citizenship\ngive up (renounce) Canadian citizenship\napply for citizenship for your adopted child"
+  },
+  {
+    "id": "hc-1485",
+    "question": "My application for a visitor visa was refused. Should I apply again?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1485&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/inadmissibility.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigration-citizenship-representative/choose.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/protect-fraud/internet-email-telephone.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/inadmissibility/overcome-criminal-convictions.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/inadmissibility/reasons/medical-inadmissibility.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Whether you should apply again depends on why your application was refused and whether your situation has changed.\nYour refusal letter lists the reason(s) the officer refused your application. Applying again with the same information, even with an immigration representative, such as a consultant or agent, will likely not change this decision.\nYour application may be refused for various reasons, including\nthe officer wasn’t satisfied that you’d leave Canada by the end of your authorized stay\nyou’re inadmissible to Canada\nHiring an immigration representative, consultant or agent\nHiring an immigration representative, such as a consultant or agent, doesn’t\nincrease the chances of your application being approved, or\nchange any previous decision made by an officer on your application\nIf anyone tells you you’ll have a better chance on your second application because they’re representing you, they’re not being truthful and are likely looking to take your money.\nLearn how to choose an authorized representative and how to recognize common immigration scams.\nIf your situation changes\nIf your situation has changed since you initially applied, you can apply again if you have new information or documents to give that address the reason(s) why you were initially refused. These reasons are found in your refusal letter.\nEven your situation changes, this does not guarantee that an IRCC officer will approve your application.\nExamples of how your situation could change\nBelow is a list of some of the ways your situation could have changed that may lead to a different decision if you were to reapply.\nThe purpose of your visit has changed.\nYour employment or financial situation has changed.\nyou’ve applied for criminal rehabilitation and were approved.\nYou were inadmissible for medical reasons, but those reasons have since changed.\nIf you believe the wrong decision was made on your application\nIf you believe the process was unfair, you may request a judicial review through the Federal Court of Canada."
+  },
+  {
+    "id": "hc-1123",
+    "question": "Is there a file size limit for documents I upload to my account?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1123&top=23",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/refugees/claim-protection-inside-canada/apply.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Yes. The file size limit varies depending on which online application account you use.\nIf your file is too big, there are ways to reduce its size.\nOnline account type\nFile size limit (per file)\nIRCC secure account\n4 MB\nIRCC Portal\n5 MB\nOnline citizenship application\n4 MB\nAsylum portal\n4 MB\nPermanent Residence Portal\n4 MB\nIRCC Portal – New version\n5 MB"
+  },
+  {
+    "id": "hc-959",
+    "question": "I’m working in Canada as a caregiver but I don’t meet the requirements for the caregiver pilots. Can I apply to extend my work permit?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=959&top=28",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-foreign-worker/temporary/temporary-foreign-worker-program.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/caregivers/child-care-home-support-worker.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Yes. If you have an employer-specific work permit and you’re working in Canada as a caregiver, you can apply to extend it through the Temporary Foreign Worker Program. To keep your status as a worker, you should apply to extend your work permit before it expires.\nYour employer needs to get another positive Labour Market Impact Assessment before you can extend your work permit.\nIf you meet the requirements in the future, you can apply for the Home Child Care Provider or Home Support Worker Pilot.\nYou can also check to see if you qualify for another immigration program."
+  },
+  {
+    "id": "hc-187",
+    "question": "I work in Quebec. How can I extend my work permit?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=187&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/extend-change.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/work-permit-types.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/work-permit-types/apply-foreign-mission-government-organization.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/extend.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/open-work-permit-spouses-dependent-children.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If you’re an International Experience Canada participant, see Extend or change your work permit – International Experience Canada.\nStep 1: Find out if you need a Labour Market Impact Assessment (LMIA)\nIf you need an LMIA, your employer must follow these steps:\nApply for an LMIA renewal from Employment and Social Development Canada. A positive LMIA allows your employer to hire you.\nApply to Quebec’s provincial government for a Québec Acceptance Certificate (CAQ) for your job.\nFor more information, see the page Immigrate and settle in Quebec – Temporary workers.\nIf your employer doesn’t need an LMIA to hire you, you’re also exempt from getting a CAQ. In most cases, your employer will need to submit a new offer of employment through the Employer Portal.\nSome LMIA-exempt employers don’t need to submit an offer of employment or pay the employer compliance fee. Find out how to get a work permit for these jobs.\nStep 2: Apply to extend your work permit\nBefore your work permit expires, apply to extend your work permit.\nInclude copies of your job offer letter or contract and:\nthe new LMIA or CAQ, or\nthe offer of employment number that your LMIA-exempt employer received after submitting your offer (if applicable)\nInformation for your spouse or common-law partner\nYour spouse or common-law partner may be eligible to apply for an open work permit. Their work permit will have the same expiry date as your own."
+  },
+  {
+    "id": "hc-573",
+    "question": "I graduated from an English- or French-language high school, college or university. What can I use to show that I can communicate in one of the official languages when I apply for citizenship?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=573&top=5",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/become-canadian-citizen/eligibility/language-proof.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "You may send a transcript, diploma or certificate showing that you graduated from a secondary school or from a post-secondary program in Canada or abroad. These materials must show that the program was in English or French. A single course in an official language is not enough to meet this requirement.\nAnswer a few questions to find a complete list of acceptable documents."
+  },
+  {
+    "id": "hc-1222",
+    "question": "Which applications can I link to an IRCC secure account?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1222&top=23",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account/link-paper-online.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/check-status.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "By linking an application to your secure IRCC online account, you can get more detailed status updates.\nOnce your application is linked, we’ll send all of your messages about your application to your IRCC secure account.\nIf you don’t already have an account, you’ll need to first create a secure IRCC account, then link your application.\nThe following applications can be linked to a secure IRCC online account:\nInterim Federal Health Program\nPermanent residence\nAgri-Food Pilot\nAtlantic Immigration Pilot Program\nHigh-Skilled Program\nIntermediate-Skilled Program\nInternational Graduate Program\nAtlantic Immigration Program\nCanadian Experience Class\nCaregivers\nHome Child Care Provider Pilot\nHome Support Worker Pilot\nIn-Canada live-in caregivers\nCaring for children\nCaring for people with high medical needs\nExpress Entry profile\nFamily sponsorship (excluding applications to become a sponsor)\nFederal skilled trades\nFederal skilled worker\nIn-Canada protected persons and convention refugees (excluding dependants’ applications)\nProvincial Nominee Program\nQuebec entrepreneurs\nQuebec investors\nQuebec-selected skilled worker\nRural and Northern Immigration Pilot\nSelf-employed persons (including Quebec)\nStart-up visa\nTemporary Resident to Permanent Resident Pathway (TR to PR Pathway)\nPermanent resident card\nTemporary residence\nInternational Experience Canada (IEC)\nStudy permit and extension\nVisitor visa\nVisitor record\nWork permit and extension\nMore programs will be added at a later date.\nIf your application isn’t available to be linked to an IRCC secure account, use the Check application status tool or check application processing times."
+  },
+  {
+    "id": "hc-047",
+    "question": "What should I do if my PR card has been lost, stolen or damaged?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=047&top=10",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/travel-document.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/travel-outside-canada.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "It depends on if you’re in or outside Canada.\nIf you’re in Canada\nApply to have your PR card replaced.\nIf you’re outside Canada\nIf you’re coming back to Canada in a commercial vehicle (airplane, bus, boat or train), you need a permanent resident travel document to return to Canada.\nIf you’re coming back to Canada in a private vehicle, you can use other documents to return to Canada.\nFind out more about travelling outside Canada as a permanent resident."
+  },
+  {
+    "id": "hc-1135",
+    "question": "I was invited to apply through Express Entry but my work permit expired. What do I do?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1135&top=29",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/restore.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "If you didn’t apply for a new work permit before your original one expired, it may cause your score to drop. This could cause you to not be eligible anymore.\nIf your score has dropped below the minimum cut-off for your round of invitations, you should decline the invitation. If you submit your application anyway, we’ll refuse it.\nIf we refuse your application, we won’t refund your fees.\nIf you decline, you’ll be put back in the pool. You should update your Express Entry profile to show the change in your work status.\nYou may be able to restore your status and get a work permit. If your status is restored and you still have an eligible Express Entry profile, you may be invited to apply for permanent residence again in the future."
+  },
+  {
+    "id": "hc-1558",
+    "question": "When and how do I apply urgently for a citizenship certificate?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1558&top=5",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/news/2025/03/canada-to-request-a-further-extension-to-maintain-first-generation-limit-to-canadian-citizenship-by-descent.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/act-changes/rules-2025.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/check-processing-times.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/dual-canadian-citizens-visit-canada.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/entry-requirements-country.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Status of changes to the first-generation limit on citizenship by descent Updated December 15, 2025\nOn December 15, 2025, the Government of Canada passed Bill C-3 to change the first-generation limit on citizenship by descent.\nThe Ontario Superior Court of Justice ruled in December 2023 that the limit was unconstitutional for many people. In March 2025, we introduced an interim measure to support those affected.\nWe will now process all applications submitted under the interim measure using the new rules.\nLearn more about this change.\nIn some cases, we may be able to process applications faster than our normal processing times.\nYou can apply urgently for a citizenship certificate (proof of Canadian citizenship) for reasons such as:\nto help avoid situations of harm or hardship due to factors such as\nrace\nreligion\nnationality\nsexual orientation\ngender identity or expression, or\nmembership in particular groups\nto move your minor child (under 18) to Canada and they\nwere born outside Canada, and\nhave a Canadian parent\nto help with a case of statelessness\nto travel because of death or serious illness in the family, and you’re unable to get a passport in your other nationality\nto give up (renounce) foreign citizenship by a certain date\nfor employment or education, specifically to:\napply for a job\navoid losing a current job\nattend a school, college or university\nyou need to access social benefits like\na pension\nhealth care\na social insurance number\nYour request for urgent processing must include\nan explanation letter\nsupporting documents, for example\nyour plane ticket or itinerary, with proof of payment\na letter from your employer\na letter from your school\na doctor’s note\na death certificate\nWe’ll review your request to see if it qualifies for urgent processing. Even if it qualifies, we can’t guarantee that you’ll get your citizenship certificate on time.\nWe will not process incomplete applications.\nEven if we process your request urgently, we may not be able to finish it in time to help your situation.\nIf your request doesn’t qualify for urgent processing, you should get your certificate within the normal processing time.\nUrgent processing for dual Canadian citizens\nDual Canadian citizens can apply for a citizenship certificate urgently. To qualify, you must\nalso be a citizen of a visa-exempt country\nhave proof of air travel to Canada within 6 months following the date of application\nYou can apply for urgent processing\nonline, if you qualify, or\non paper\nAnswer a few questions to get instructions to apply urgently.\nUrgent processing: Submitted paper application (from outside Canada and the United States)\nContact the Canadian embassy, consulate or high commission (opens in a new tab) where you submitted your application.\nYou need to prepare\na letter explaining why you need urgent processing\ndocuments to support your explanation\nUrgent processing: Submitted paper application (from Canada or the United States)\nFill out the web form (opens in a new tab) to explain why you need urgent processing.\nInclude\nyour full name, date of birth, email address and telephone numbers\na message that starts with “Request for urgent processing”\nany documents that will support your explanation\nMake sure your documents are in the correct format.\nUrgent processing: Submitted online application\nFill out the web form (opens in a new tab) to explain why you need urgent processing.\nInclude\nyour full name, date of birth, email address and telephone numbers\na message that starts with “Request for urgent processing”\nany documents that will support your explanation\nMake sure your documents are in the correct format.\nUrgent processing: New online application\nWe’ll ask you if you need urgent processing in the application.\nAnswer yes, and\ngive an explanation of why you need urgent processing\nupload documents to support your explanation\nCreate an account or sign in\nUrgent processing: New paper application\nComplete the application package(opens in a new tab) .\nInclude with your application\na letter explaining why you need urgent processing\ndocuments to support your explanation\nPay your application fee (opens in a new tab) .\nSubmit your application.\nWrite “Urgent – Citizenship Certificate (Proof)” in large, dark letters on the envelope.\nFind out where to submit your application (opens in a new tab) .\nExamples of supporting documents\na plane ticket or itinerary, with proof of payment\na letter from your employer\na letter from your school\na doctor’s note\na death certificate\nFile format requirements\nFiles must be\nin PDF, JPEG, TIFF, DOC, or DOCX format\n2 MB or smaller\nIf you include multiple files, the total size must be 3.5 MB or smaller.\nHow to reduce file size (opens in a new tab)"
+  },
+  {
+    "id": "hc-1042",
+    "question": "I am a dual citizen of the U.S. and another country. Do I need an eTA?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1042&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/eligibility.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "No. As long as you travel with a valid U.S. passport, you do not need an eTA to enter Canada.\nAmerican citizens, including American-Canadian citizens, must carry proper identification and meet the basic requirements to enter Canada. You do not need a Canadian passport, a Canadian visa or an eTA to fly to Canada if you are travelling with a valid U.S. passport."
+  },
+  {
+    "id": "hc-474",
+    "question": "How can I extend my stay as a worker?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=474&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/extend.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/extend-change.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/work-permit-types.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-temporary-foreign/extend-permit.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "You should apply as early as possible (at least 30 days) before your current work permit expires if you want to extend your stay as a worker in Canada.\nFor more information on extending your stay as a worker, visitor or student, see\nExtend or change the conditions on your work permit\nExtend or change your work permit – International Experience Canada\nHow can I extend my stay as a visitor?\nHow can I extend my stay as a student?\nSteps your employer may need to take\nYour employer may need to apply for a new Labour Market Impact Assessment (LMIA), which is a document from Employment and Social Development Canada that says the employer is allowed to hire you.\nIf you’re exempt from the LMIA process, your employer will need to pay the employer compliance fee and submit a new offer of employment through the Employer Portal.\nFor more information, see Extend a temporary worker’s permit."
+  },
+  {
+    "id": "hc-494",
+    "question": "As a foreign student, can I return home or travel outside Canada while studying?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=494&top=15",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/eta.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/apply-new-temporary-resident-visa-within-canada.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/travel-outside-canada.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Yes. However, your study permit is not a travel document. It doesn’t give you the right to travel to or enter Canada. Along with your permit, you may need:\na visitor visa (temporary resident visa) or\nan Electronic Travel Authorization (eTA)\nDepending on where you’re from, you may only need your passport. Make sure you know which document you need to travel to and enter Canada.\nHaving the travel document you need also doesn’t guarantee you’ll be allowed back into Canada. You still must show the border services officer that you meet all the requirements before we’ll let you re-enter.\nIf you need a visitor visa to enter Canada\nMake sure the one you have will still be valid when you return to Canada. If it won’t be valid, you must apply to extend it before you leave Canada.\nRead more about travelling while you are a student."
+  },
+  {
+    "id": "hc-1405",
+    "question": "If I’m applying for citizenship, do I still have to submit the physical presence calculation if I submit the travel journal?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1405&top=5",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/become-canadian-citizen/eligibility/calculator.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "You must always submit your calculation if the application is for\nan adult (18 or older)\na minor (under 18) who has\nat least 1 Canadian parent, or\na parent who’s also applying for Canadian citizenship at the same time\nWe’ll return your application if you submit it without your calculation.\nYou don’t need to submit the travel journal with your application. It’s for your personal use only (to help you complete the physical presence calculation).\nFind out how to calculate your physical presence"
+  },
+  {
+    "id": "hc-1520",
+    "question": "My citizenship application was returned to me. Do I have to recalculate my physical presence (time lived in Canada) before I resubmit it?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1520&top=5",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/become-canadian-citizen/apply.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If you applied online\nYes, you need to update your calculation in your online account before you resubmit your application.\nOn the “Physical presence calculator” section, you’ll find a question that asks, “Has anything changed in your physical presence in Canada between [last calculation date] and [yesterday’s date]?”\nIf yes (you left Canada or served a sentence in that time range):\nupdate these sections where applicable:\nTime spent outside Canada\nTime spent serving a sentence\nclick on the “Calculate my physical presence” button to recalculate your physical presence\nIf no (you didn’t leave Canada or serve a sentence), click on the “Calculate my physical presence” button.\nIf you applied on paper\nCheck the letter we sent with your incomplete application. It tells you if you have to recalculate your physical presence.\nYou must recalculate your physical presence if your application was returned because\nyour calculation is incorrect\nDouble-check your calculation.\nInclude all the times you spent outside Canada during your 5-year eligibility period (5 years before the date you sign your application).\nyou didn’t sign or date your application form\nthe application date in your application form and physical presence calculation are different (they must be the same)\nyou submitted an outdated application form\nUse the newest version of the form.\nit’s dated either\nmore than 90 days before we received it, or\ninto the future (post-dated)\nMake sure the application date in the calculator and date of signature on the application form are the same."
+  },
+  {
+    "id": "hc-007",
+    "question": "How do I fill out an IRCC application?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=007&top=4",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If you are applying on paper:\nAnswer every question, even if it does not apply to you. If any answer, or the application, is incomplete, we may return or refuse it.\nIf you do not have an answer to a question, and there are no instructions for it on the form or in the instruction guide, write “not applicable” or “N/A” in the space provided. That shows you have read and filled out the form fully.\nIf your answer to a question will not fit in the space on a printed form, write your full answer on a separate sheet of paper. Note on the paper the exact form you are using and the letter or number of the question you are answering.\nIf you want to give us more information, such as details of your case, provide it on a separate sheet of paper.\nSee more tips on completing forms.\nIf you are applying online:\nAnswer every question on the application form. If an answer, or the application, is incomplete, we may refuse it.\nIf you do not have an answer to a question, and there are no instructions for it on the form or in the Instruction Guide, write “not applicable” or “N/A” in the space provided. If you do not have a unique client identifier (UCI), leave the space empty.\nIf you want to give us more information about your case, type your explanation into a new document and save it. Go to the “Optional documents” section of your document checklist in your account, choose “add letter of explanation,” and upload it."
+  },
+  {
+    "id": "hc-1562",
+    "question": "My citizenship certificate was mailed to me, but I never received it. What do I do?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1562&top=5",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/check-status.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/about.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "It depends on when and where we sent your certificate.\nWe sent your certificate to an address in Canada or the United States\nIf it’s been less than 6 weeks since we sent your certificate\nWait until 6 weeks have passed to contact us.\nTo find out when your certificate was sent, check your application status.\nIf 6 weeks to 6 months have passed since we sent your certificate\nContact us and we’ll replace it:\nin Canada, contact the Client Support Centre or use the web form\nin the United States, use the web form\nWhen you contact us, provide your\ncurrent address\nphone number\nemail\nIf more than 6 months have passed since we sent your certificate\nYou need to\napply to replace the certificate\npay the fee\nWe sent your certificate to a Canadian embassy, high commission or consulate\nIf it’s been less than 8 weeks since we sent your certificate\nWait until 8 weeks have passed to contact the office we’re sending it to.\nTo find out when your certificate was sent, check your application status.\nIf 8 weeks to 6 months have passed since we sent your certificate from Canada\nYou can contact the Canadian embassy, high commission or consulate\nyou chose when you submitted your online application or\nwhere you submitted your paper application\nIf more than 6 months have passed since we sent your certificate\nYou need to\napply to replace the certificate\npay the fee"
+  },
+  {
+    "id": "hc-850",
+    "question": "I recently reset my IRCC secure account, but I don’t see my application. How can I get it back?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=850&top=23",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If you have just reset your IRCC secure account because you lost your username or password, as a security measure we need to ask you questions about the application you submitted before we give you access to it.\nTo link an application you have in progress to your IRCC secure account, sign in to your account and click on “Link application to this account” under the heading “What would you like to do today?”\nYou will have to tell us specific information about the application you would like to access. Have a copy of your application form on hand as you will have to enter the information exactly as you did on your application form."
+  },
+  {
+    "id": "hc-907",
+    "question": "I legally changed my name. How do I change the name on my citizenship certificate or card?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=907&top=5",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-0001-application-citizenship-certificate-adults-minors-proof-citizenship-section-3.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/new-citizenship-certificate.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "To change the name on an application in progress\ncontact us using the web form\nTo change the name on your citizenship certificate\napply to replace a citizenship certificate on paper\nsend us documents showing you legally changed your name\nTo change the name on your citizenship card, you\nmust apply for a citizenship certificate\nwill receive an updated citizenship certificate if we approve your application because we’ve stopped issuing citizenship cards"
+  },
+  {
+    "id": "hc-455",
+    "question": "I got a multiple-entry temporary resident visa to visit a relative in Canada last year. Can I use it to travel to Canada on a business trip?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=455&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/business/checklists.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "Yes, as long as it has not expired. Make sure you have documents that support your business visit to Canada. See Business visitors: Checklists for more information."
+  },
+  {
+    "id": "hc-1136",
+    "question": "I didn’t get a Job Seeker Validation Code in the message you sent to my account. Why not?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1136&top=29",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/submit-profile.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If you got an Express Entry profile number but not a Job Seeker Validation Code you should contact us using the Case Specific Enquiry form.\nSelect your problem.\nUnder Tell us about yourself:\nIf you don’t have a unique client identifier number, enter 1111111111.\nIf you haven’t submitted an application yet, and don’t have an application number, enter 0000000.\nUnder Tell us about your technical issue:\nSpecify the program you’re trying to apply under.\nExplain any problems that you’re having.\nUpload screenshots from your account that show us both\nthe page and fields where you’re having problems, and\nany error messages you’re getting.\nTo be eligible for Express Entry, you need to meet the minimum requirements and complete a profile."
+  },
+  {
+    "id": "hc-740",
+    "question": "How do I sign my online application?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=740&top=23",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "IRCC secure account\nYou have to type in your name and answer a security question to submit your application. This is your electronic signature. Do not print out your application form to sign it.\nTo sign your online application\nType your name in the boxes.\nYour given name and last name must be exactly the same as on your application form. If you’re under the age of 18, your parent or guardian must sign your form for you.\nAnswer the security question.\nThis will be one of the four security questions you created when you registered your account. You must answer exactly as you did when you created them.\nOnline application to become a Canadian citizen\nYou can sign your application\non the “Review and submit” page\nby providing your name and the city where you sign the application\nonly after you answer all questions and upload all of the required documents\nPermanent residence portal\nTo electronically sign your application\nbelow the section where you upload documents, go to the “Declaration” section\nchoose “Start,” and answer all questions\nread the declaration and type your name into the field (this is your electronic signature)\nchoose “Complete and return to application”\nThis will act as an electronic signature for the overall application and all digital forms.\nYour first and last names must be exactly the same as on your passport."
+  },
+  {
+    "id": "hc-063",
+    "question": "Can I get my permanent resident card processed urgently?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=063&top=10",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/urgent.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/travel-outside-canada.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Yes, you must prove that you need your card urgently when you submit your application. If you don’t qualify, we’ll process your application normally.\nIf you already submitted your application, you can request that we process it urgently depending on its status.\nFind out if you’re eligible for urgent processing and how to apply.\nIf you’re outside Canada and want to come back, learn how to re-enter Canada without a PR card."
+  },
+  {
+    "id": "hc-1448",
+    "question": "What does it mean if I’m medically inadmissible for excessive demand reasons?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1448&top=8",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/inadmissibility/reasons/medical-inadmissibility.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "It means you won’t be allowed to enter or stay in Canada because your health condition might cause an excessive demand on health or social services.\nThis can mean:\nthe need for health services to treat your condition would negatively affect medical service wait times in Canada\nthe services to treat and manage your condition would likely cost more than the Canadian average for health and social services (per person)"
+  },
+  {
+    "id": "hc-1012",
+    "question": "There is no National Occupation Classification (NOC) code on my work permit. What should I put in my Express Entry profile?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1012&top=29",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility/find-national-occupation-code.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If there is no National Occupational Classification (NOC) code on your work permit, you should find and use the NOC code of the job you are currently doing in Canada.\nFind the NOC code and title for your job."
+  },
+  {
+    "id": "hc-1116",
+    "question": "I am an American citizen. What do I need to enter Canada?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1116&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/eligibility.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "American citizens, including American-Canadian citizens, must carry proper identification and meet the basic requirements to enter Canada. You do not need a Canadian passport, a Canadian visa or an eTA to enter Canada if you are travelling with a valid U.S. passport."
+  },
+  {
+    "id": "hc-1477",
+    "question": "What is a refugee protection identity document and when will I get one?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1477&top=11",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/refugees/help-within-canada/health-care.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "The refugee protection identity document (RPID) (formerly the refugee protection claimant document [RPCD]) confirms\nyou made a refugee (asylum) claim in Canada\nwhether you’re eligible for health coverage under the Interim Federal Health Program (IFHP)\nThe RPID doesn’t explain the conditions or length of your IFHP coverage. Your doctor should always confirm your coverage with our claims administrator.\nWe give you an RPID after we determine your claim is eligible to be referred to the Immigration and Refugee Board of Canada.\nIn some cases, we also give you an RPID if you’re not eligible to make a refugee claim but you’re eligible to apply for a pre-removal risk assessment.\nYou may also be able to use the RPID to confirm your identity when applying for certain provincial benefits.\nMinors do not sign this document. A parent or legal guardian must print their name, indicate their relationship to the claimant, and sign in the “Signature of the person concerned or guardian” section. However, unaccompanied minors will need to sign the RPID.\nWhat does an RPID look like?\nRPIDs may have\na digital photo\na physical photo with a laminate covering\nan immigration official’s signature or initials near the physical photo\na CBSA or an IRCC stamp on the laminate photo cover (for physical photos only)"
+  },
+  {
+    "id": "hc-1641",
+    "question": "My International Experience Canada application was approved, but I didn’t go to Canada. Does that count as a participation?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1641&top=25",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/eligibility.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/become-candidate.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "No. As of January 9, 2023, it only counts as a participation if you arrive in Canada and receive your work permit.\nIn the past, getting a port of entry (POE) letter of introduction counted as a participation. The definition of a participation changed to help youth who could not come to Canada before their POE letter expired.\nIf you applied before January 9, 2023\nIf you didn’t come to Canada before your POE letter expired, it doesn’t count as a participation. If you’re still eligible, you can create a new profile.\nWhen to create a new profile\nYou must wait until your POE letter expires to create a new profile."
+  },
+  {
+    "id": "hc-952",
+    "question": "I want to hire a caregiver with a live-in arrangement. What’s the maximum amount I can charge for room and board?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=952&top=28",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/after-apply-next-steps/labour-standards-canada.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-permanent-foreign/in-home-caregiver.html",
+      "https://www.canada.ca/content/dam/ircc/documents/pdf/english/kits/forms/imm5983e.pdf"
+    ],
+    "in_corpus": false,
+    "official_answer": "The maximum amount you can charge depends on the province or territory you’re in. Each province and territory has an employment or labour standards office that deals with labour and employment laws.\nIf you’re hiring through the Home Child Care Provider and Home Support Worker Pilots, and you and the caregiver agree that you provide housing, the details must be included in the Offer of Employment form IMM 5983 (PDF, 2.33MB)."
+  },
+  {
+    "id": "hc-1403",
+    "question": "How long will I have to repay my loan?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1403&top=11",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/refugees/help-within-canada/financial.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "After you’ve been in Canada for 12 months, we expect you to start repaying your loan. How long you have to repay your loan depends on its size. For loans:\n$1,200 or less, you have 36 months (3 years)\n$1,201 to $2,400, you have 48 months (4 years)\n$2,401 to $3,600, you have 60 months (5 years)\n$3,601 to $4,800, you have 72 months (6 years)\nmore than $4,800, you have 96 months (8 years)\nIf you want to repay your loan earlier, you can. Instructions on how to repay your loan earlier is on your statement of account or contact CIC-Finance."
+  },
+  {
+    "id": "hc-894",
+    "question": "Who is eligible to take government-funded language classes?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=894&top=27",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/new-immigrants/prepare-life-canada/provinces-territories.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "You can take government-funded classes to improve your language skills in English or French if you are an adult:\npermanent resident, or\nprotected person.\nChildren and youth will learn English and French at school.\nIf you are not eligible, there are other options. Check with your province or territory. They might offer language classes to temporary workers, students or new citizens.\nYou can get more information on all language training programs available to you from an organization that helps newcomers in your area.\nThere are also many schools that offer private language training. You will probably have to pay for these courses."
+  },
+  {
+    "id": "hc-255",
+    "question": "Will the time I worked under any work permit help me get permanent residence under the Live-in Caregiver Program?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=255&top=28",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "No. To be eligible to apply for permanent residence under the Live-in Caregiver Program (LCP), you must have applied for the program from outside Canada. Also, a visa officer must have decided that you met the criteria of the Live-in Caregiver Program before you entered Canada and worked as a live-in caregiver. Only time you have worked as a live-in caregiver with a valid work permit under the Live-in Caregiver Program in Canada counts toward the employment requirement for permanent residence."
+  },
+  {
+    "id": "hc-965",
+    "question": "I worked in Canada illegally. Can I use that experience to meet the work requirement of the caregiver pilots?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=965&top=28",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/caregivers/child-care-home-support-worker.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "No. For your work experience to count for the Home Child Care Provider or Home Support Worker Pilots, you must have gotten it while working in Canada legally with a work permit. If you’ve ever worked in Canada illegally, your application may be refused."
+  },
+  {
+    "id": "hc-1304",
+    "question": "How many applications for privately sponsored refugees does Canada accept each year?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1304&top=11",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/notice-supplementary-information-2016-immigration-levels-plan.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "There is an annual cap on the number of new sponsorship applications that Sponsorship Agreement Holders can submit each year.\nThis cap does not affect the number of refugees we admit each year. That number is set out in the Annual Immigration Levels Plan.\nBefore 2012, we did not limit the number of new applications that sponsors could submit. As a result, we received more applications than we could process in a given year. This created large inventories and increased processing times.\nIn 2012, we began limiting the number of new applications we will accept each year. This is meant to reduce wait times, and visa offices are working through these large inventories.\nCaps are set out annually and are shared directly with Sponsorship Agreement Holders so that they know how many applications they can submit."
+  },
+  {
+    "id": "hc-223",
+    "question": "What rights do I have as a live-in caregiver under labour or employment laws?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=223&top=28",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/caregiver-program/apply-change-employers.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/caregiver-program/extend-change-permit.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/after-apply-next-steps/labour-standards-canada.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/after-apply-next-steps/understand-your-rights-foreign-workers.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "As a live-in caregiver, you have legal rights to fair working conditions and fair treatment under labour laws in most provinces and territories. Nothing in your contract or working conditions can violate these rights.\nYour employment contract will help protect your rights as an employee. Find out more about the information that should be in your contract.\nYou also have the right to leave an unsatisfactory employer. Find out more about extending your stay if you change, lose or quit your job.\nRegulation 185 of the Immigration and Refugee Protection Regulations lists the conditions that may be put on your work permit.\nWorking conditions, such as minimum hourly wages, vary widely across Canada. You should find out what the labour laws are where you work by checking with your provincial or territorial labour standards office.\nLabour laws may cover rights in areas such as:\ndays off each week;\nvacation time with pay;\npaid public holidays;\novertime pay;\nminimum wage;\nmaximum charges for room and board.\nPublic holidays are days when most workers, including live-in caregivers, can have the day off with pay or receive a premium for working, which could be overtime pay. In Canada, some common holidays are:\nNew Year’s Day (January 1);\nGood Friday (the Friday before Easter);\nVictoria Day (late May);\nCanada Day (July 1);\nLabour Day (early September);\nThanksgiving (mid-October); and\nChristmas Day (December 25).\nSome provinces or territories have one or two other public holidays."
+  },
+  {
+    "id": "hc-065",
+    "question": "What happens if my permanent resident card expires while I am outside Canada?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=065&top=10",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/new-immigrants/pr-card/understand-pr-status.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/travel-outside-canada.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "When your permanent resident (PR) card expires, you still have your PR status. To keep your status, you need to stay in Canada for a certain amount of time.\nYou can’t use an expired PR card as a travel document.\nIf you’re still in Canada and your PR card will expire in less than 9 months, you should apply to renew your card.\nIf you’re outside Canada, find out what documents to use to return to Canada, depending on how you’re travelling."
+  },
+  {
+    "id": "hc-675",
+    "question": "Can I complete an Express Entry profile before I have a year of work experience?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=675&top=29",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/submit-profile.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility/criteria-comprehensive-ranking-system.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "No, you should not complete an Express Entry profile in this case. If you do not have a full year of experience, the system will not find you eligible.\nTo meet the minimum criteria for the Express Entry pool, you must be eligible for at least one of the programs under Express Entry.\nNote: Completing an Express Entry profile is the first step to immigrate to Canada permanently as a skilled worker. Completing an Express Entry profile does not guarantee that you will receive an Invitation to Apply for permanent residence. An Invitation to Apply for permanent residence will be based on your score and rank in the Express Entry pool using the Comprehensive Ranking System."
+  },
+  {
+    "id": "hc-497",
+    "question": "As an international student, can I take part in student work placements, such as co-ops or internships?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=497&top=15",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/intern.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Post-secondary students\nYes, you can participate in student work placements if\nyou’re a post-secondary international student studying full-time at a designated learning institution, and\nyour study program includes student work placements as part of your curriculum\nLearn more about who is eligible for student work placements.\nSecondary students\nIf you’re an international student at a designated learning institution at the secondary level, you need a co-op work permit to participate in student work placements.\nLearn more about who’s eligible for co-op work permits."
+  },
+  {
+    "id": "hc-951",
+    "question": "Do I have to pay for the caregiver’s travel costs if I’m hiring them through the caregiver pilots?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=951&top=28",
+    "gold_urls": [
+      "https://www.canada.ca/content/dam/ircc/documents/pdf/english/kits/forms/imm5983e.pdf",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-permanent-foreign/in-home-caregiver.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "No but you can pay for the travel costs, if you like.\nYou and the caregiver you’re hiring should both agree on how to handle things like travel costs before you hire them.\nWhether or not you pay for their travel costs can be outlined in the Offer of Employment form IMM 5983 (PDF, 2.33MB).\nLearn more about hiring through the Home Child Care Provider and Home Support Worker Pilots."
+  },
+  {
+    "id": "hc-477",
+    "question": "How do I study in Quebec as an international student?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=477&top=15",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/prepare/designated-learning-institutions-list.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "To study in Quebec, you first need to have a letter of acceptance from the designated learning institution that you plan to attend in Quebec. In addition, you must have received an attestation of issuance of your Quebec Acceptance Certificate (CAQ), which is issued by the province of Quebec. At that time, you can apply for a study permit from Immigration, Refugees and Citizenship Canada.\nFor more information, contact the school where you want to study or the Government of Quebec."
+  },
+  {
+    "id": "hc-349",
+    "question": "How to check your application status",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=349&top=14",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/account/link-paper-online.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/change-address.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "The way to check the status of your application depends on what you applied for. For some types of applications, it also matters how you applied.\nAnswer a few questions to find out how to get your application status.\nIn order to maximize the functionality of this page, please turn on Javascript.\nExpress Entry\nThis includes applications for\nCanadian Experience Class (CEC)\nProvincial Nominee Program (PNP)\nFederal Skilled Workers\nFederal Skilled Trades\nOnline applications\nSign in to your IRCC secure account (Opens in a new tab)\nYou can also try the Application status tracker Updated\nYou can get a timeline of events in your application that may include more details than what’s shown in your main account. You need to create another account to use it. You need your:\nunique client identifier (UCI)\napplication number\nCreate an Application status tracker account(opens in a new tab) .\nPaper applications\nUse the Client application status tool Updated daily\nMost people must apply online. The only exceptions are if either:\nyou can’t apply online, including for reasons of a disability, or\nyou’re travelling with an identity or travel document that was issued to a refugee, a stateless person or a non-citizen\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nOther immigration programs\nThis includes applications for the following:\nAgri-Food Pilot\nAtlantic Immigration Program\ncaregivers\nEconomic Mobility Pathways Pilot\nhealth-care workers permanent residence pathway\nhumanitarian and compassionate cases\nout-of-status construction workers in the Greater Toronto Area\nprotected persons\nQuebec-selected skilled workers\nQuebec investors\nQuebec entrepreneurs\nRural and Northern Immigration Pilot\nself-employed persons\nstart-up visas\ntemporary resident permit holders\nHow to check your application status\nThere are 2 ways to check your application status online.\nOption 1: Use the Client Application Status tool\nThis online tool is updated daily.\nCheck application status\nOption 2: Check your application status in your online account\nYou can create a secure IRCC online account and link it to your existing application. If you applied online, this is a different account to the one you used when you applied.\nFind out which applications you can link to an online account.\nIn your online account, you get\nstatus updates\nmessages about your application online instead of by mail\nLink your existing application to an online account\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nSpouse, partner or dependent child\nGet your application status in an IRCC secure account\nIf you applied online, this is a different account than the one you used to apply.\nLink your existing application to an online account\nUse the Client application status tool\nThis lets you to securely view the status of your application online.\nYou’ll need to\ngather all the documents about your application that you’ve received\nhave the identification numbers from them ready\nCheck your application status\nYou can also try the Application status tracker Updated\nYou can get a timeline of events in your application that may include more details than what’s shown in your main account. You need to create another account to use it. You need your:\nunique client identifier (UCI)\napplication number\nCreate an Application status tracker account(opens in a new tab) .\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nAdopted child or other relative\nWe’re still accepting family sponsorship applications.\nCheck your application status\nIf you’re the person being sponsored, you can\ncreate an online account and link your paper application to it. You’ll get\na detailed application status in real time\nalerts and messages about your application by email and online instead of by mail\nuse the online tool, which is updated daily\nThe person sponsoring you can check the status of your application by using our online tool.\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nParents and grandparents: The sponsor\nUse the Client application status tool Updated daily\nThis tool lets you securely view the status of your application online.\nYou’ll need to\ngather all the documents about the application\nhave the identification numbers from them ready\nCheck your application status\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nParents and grandparents: The person being sponsored\nThere are 2 ways to get your application status online.\nGet your application status in an IRCC secure account\nYou can create an online account and link it to your existing application.\nIn the IRCC secure account, you’ll get\nstatus updates\nmessages about your application, instead of by mail\nIf you applied online, this is a different account than the one you used to apply.\nLink your existing application to an online account\nUse the Client application status tool\nThis lets you to securely view the status of your application online.\nYou’ll need to\ngather all the documents about your application that you’ve received\nhave the identification numbers from them ready\nCheck your application status\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nAdopted child or other relative\nCheck your application status\nIf you’re the person being sponsored, you can\ncreate an online account and link your paper application to it. You’ll get\na detailed application status in real time\nalerts and messages about your application by email and online instead of by mail\nuse the online tool, which is updated daily\nThe person sponsoring you can check the status of your application by using our online tool.\nFind out how to\nupdate or ask about an application in progress\ncheck our processing times to see how quickly we’re processing your type of application these days\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nVisitor visa\nOnline applications\nSelect the account you used to apply. What you used to make the account depends on which you used to apply.\nIRCC secure account (GCKey or Sign-In Partner) (Opens in a new tab)\nIRCC portal (Opens in a new tab)\nIRCC portal – New version(Opens in a new tab)\nNot sure which account you used?\nYou can also try the Application status tracker Updated\nYou can get a timeline of events in your application that may include more details than what’s shown in your main account. You need to create another account to use it. You need your:\nunique client identifier (UCI)\napplication number\nCreate an Application status tracker account(opens in a new tab) .\nNot sure which account you used? IRCC secure account, IRCC portal or IRCC portal – New version\nIf you used a GCKey username and password or Sign-in Partner to sign in, you used the IRCC secure account (GCKey or Sign-In Partner).\nIf you used an email address to sign in, you used either the IRCC portal or the IRCC portal – New version.\nIf you’re still not sure which account you used, try signing in to each or check your email.\nPaper applications\nLink your application to an IRCC secure account Updated in real time\nMost people must apply online. The only exceptions are if:\nyou can’t apply online, including for reasons of a disability, or\nyou’re travelling with an identity or travel document that was issued to a refugee, a stateless person or a non-citizen\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nStudy permit\nThis includes:\nstudy permit\nstudy permit extension\nwork permit for student\nOnline applications\nSign in to your account to check your application status. Click “Check status and messages” under View my submitted applications or profiles section.\nIRCC secure account (GCKey or Sign-In Partner) (Opens in a new tab)\nYou can also try the Application status tracker Updated\nYou can get a timeline of events in your application that may include more details than what’s shown in your main account. You need to create another account to use it. You need your:\nunique client identifier (UCI)\napplication number\nCreate an Application status tracker account(opens in a new tab) .\nPaper applications\nLink your application to an IRCC secure account Updated in real time\nMost people must apply online. The only exceptions are if either:\nyou can’t apply online, including for reasons of a disability, or\nyou’re travelling with an identity or travel document that was issued to a refugee, a stateless person or a non-citizen\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nRefugees\nThis includes\nconvention refugees\nhumanitarian protected persons\ngroup of five\nsponsorship by agreement holders and constituent groups\njoint assistance program\nsponsorship agreement\ncommunity sponsors\nHow to check your application status\nThe Client Application Status tool allows you to securely view the status of your application online. It’s updated daily.\nBefore checking your application status you will need to\ngather all the documents you have received regarding your application and\nhave your identification numbers from these documents to log in\nCheck the client application status tool\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nPermanent resident card (PR card)\nThis includes\nrenewals\nreplacements\nfirst PR cards (only if you didn’t get your card automatically)\nFor example, you didn’t give us a photo or your address within 180 days of becoming a permanent resident.\nThere are 2 ways to check your application status online.\nCheck your application status in an IRCC secure account\nYou can create an online account and link it to your existing application.\nIn the IRCC secure account, you’ll get\nstatus updates\nmessages about your application, instead of by mail\nIf you applied online, this is a different account than the one you used to apply.\nLink your existing application to an online account\nUse the Client application status tool\nThis lets you securely view the status of your application online.\nYou’ll need to\ngather all the documents about your application that you’ve received\nhave the identification numbers from them ready\nCheck your application status\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nElectronic travel authorization (eTA)\nYou can get online updates on pending applications and the expiration date or status of existing eTAs.\nCheck your eTA status\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nSuper visa\nOnline applications\nSign in to your IRCC portal account (opens in a new tab)\nIf you applied using the IRCC portal – New Version\nCheck your application status there.\nLog in to the IRCC portal – New version\nNot everyone is eligible to apply for a super visa in the IRCC portal – New Version.\nPaper applications\nLink your application to an IRCC secure account Updated in real time\nMost people must apply online. The only exceptions are if either:\nyou can’t apply online, including for reasons of a disability, or\nyou’re travelling with an identity or travel document that was issued to a refugee, a stateless person or a non-citizen\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nTransit visa\nOnline applications\nSign in to your IRCC portal account (opens in a new tab)\nPaper applications\nLink your application to an IRCC secure account Updated in real time\nMost people must apply online. The only exceptions are if either:\nyou can’t apply online, including for reasons of a disability, or\nyou’re travelling with an identity or travel document that was issued to a refugee, a stateless person or a non-citizen\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nAdult or minor applicant: Becoming a Canadian citizen (grant of citizenship)\nYou need a Chrome (opens in a new tab) , Safari (opens in a new tab) or Firefox (opens in a new tab) web browser to sign in to your account.\nSign in\nYou need your\nunique client identifier (UCI) (opens in a new tab) (for applicants) or\nparty ID (opens in a new tab) (for representatives)\nSign in to your citizenship tracker account (opens in a new tab)\nWe can’t give you more information than what’s already available in the tracker.\nCreate an account\nIf you’re an applicant\nIn addition to your UCI, you also need the following to create an account:\nyour application number (opens in a new tab) (in your AOR letter or email)\nthe email address in your application\nIf you’re a representative\nFind out how to get a party ID (opens in a new tab) if you don’t have one.\nCreate a citizenship tracker account (opens in a new tab)\nYour email address\nWhen you create an account, we’ll send a verification code to the email address you provided in your citizenship application. You need this code to create a password for your account.\nContact us (opens in a new tab) if you\nchange your email address\ncouldn’t provide an email address\nIf you have a representative (opens in a new tab)\nwe’ll email them the code\nyou need to ask your representative to check your status for you\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nWait until you receive your AOR\nYou can only check your application status after you receive your AOR letter or email.\nWe’re now sending AOR letters or emails for paper and online applications received\nIf you still haven’t received your AOR, your application may be\nincomplete and on its way back to you, or\ngoing through further review before we start processing it\nWhen we’ll receive your application\nPaper application\nYou have to wait for us to receive your application by mail.\nIf you have a tracking number with a courier or postal service, you can check if they delivered your application to us.\nAfter we check that your application is complete, we’ll send you the AOR.\nOnline application\nWe receive your application right after you submit it.\nYou immediately get an email that confirms you’ve successfully submitted your application.\nThis email is not an AOR.\nWe need time to check that your application is complete.\nYou’ll get an AOR after we check that your application is complete.\nWait until you receive your AOR (Minor)\nYou can only check your application status after you receive your AOR letter or email.\nWe’re now sending AOR letters or emails for applications received\nIf you still haven’t received your AOR, your application may be\nincomplete and on its way back to you, or\ngoing through further review before we start processing it\nWhen we’ll receive your application\nYou have to wait for us to receive your application by mail.\nIf you have a tracking number with a courier or postal service, you can check if they delivered your application to us.\nAfter we check that your application is complete, we’ll send you the AOR.\nBecoming a Canadian citizen (Canadian Armed Forces member)\nWe’re still accepting new applications for citizenship.\nCheck your application status\nThe Client Application Status tool is updated daily.\nBefore checking your application status, you’ll need to\ngather all the documents you have received regarding your application\nhave your identification numbers from these documents to log in\nIf you can’t check your status online\nfind out why you can’t see your status\nwe’ll let you know as soon as there are updates to your application\nCheck application status\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nWait until you receive your AOR (Canadian Armed Forces member)\nWe’re now sending AOR letters or emails for applications received\nIf you still haven’t received your AOR, your application may be\nincomplete and on its way back to you, or\ngoing through further review before we start processing it\nYou can check your application status online only after you have received your AOR letter or email.\nCitizenship certificate (proof of citizenship)\nHow to check your application status\nThe Client Application Status tool allows you to securely view the status of your application online.\nBefore checking your application status, you will need to\ngather all the documents you have received regarding your application\nhave your identification numbers from these documents to log in\nCheck the Client Application Status tool\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nBecoming a Canadian citizen (Adoption)\nWe’re still accepting new applications for citizenship.\nWe can’t give you more information than what is already available in the Client Application Status tool.\nCheck your application status\nThe Client Application Status tool is updated daily.\nBefore checking your application status, you’ll need to\ngather all the documents you have received regarding your application\nhave your identification numbers from these documents to log in\nIf you can’t check your status online\nfind out why you can’t see your status\nwe’ll let you know as soon as there are updates to your application\nCheck application status\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nWait until you receive your AOR (Adoption)\nYou can check your application status online only after you have received your AOR letter or email.\nResuming Canadian citizenship\nClient application status Updated daily\nThe Client Application Status tool allows you to securely view the status of your application online.\nBefore checking your application status, you will need to\ngather all the documents you have received regarding your application\nhave your identification numbers from these documents to log in\nCheck application status\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nGiving up Canadian citizenship (renunciation)\nClient application status Updated daily\nThe Client Application Status tool allows you to securely view the status of your application online.\nBefore checking your application status, you will need to\ngather all the documents you have received regarding your application\nhave your identification numbers from these documents to log in\nCheck application status\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nSearch of citizenship records\nIf it’s been longer than the normal processing time(opens in a new tab) or you need more information\ncontact the Client Support Centre if you’re in Canada\ncontact us using our web form to contact us if you’re outside Canada\nWork permit\nThis includes work permit applications:\nsubmitted inside or outside Canada\nfor asylum claimants\nsubmitted through the Global Skills Strategy (GSS)\nfor International Experience Canada (IEC)\nHow to check your application status\nOnline applications\nSign in to your account to check your application status. Click “Check status and messages” under View my submitted applications or profiles.\nIRCC secure account (GCKey or Sign-In Partner) (Opens in a new tab)\nYou can also try the Application status tracker Updated\nYou can get a timeline of events in your application that may include more details than what’s shown in your main account. You need to create another account to use it. You need your:\nunique client identifier (UCI)\napplication number\nCreate an Application status tracker account(opens in a new tab) .\nPaper applications\nLink your paper application to your online account Updated in real time\nMost people must apply online. The only exceptions are if either:\nyou can’t apply online, including for reasons of a disability, or\nyou’re travelling with an identity or travel document that was issued to a refugee, a stateless person or a non-citizen\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nVerification of status (VOS) or request to amend\nThis includes:\nconfirmation of permanent residence\nreplacement of visitor record\namendment of visitor record\nstudy permit\nwork permit\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nCitizenship certificate (proof of citizenship): Submitted online\nCheck your application status\nSign in to your account to check your application status.\nUnder View my submitted applications or profiles, click Check status and messages.\nSign in to your account\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nWait until you get your AOR\nYou can only check your application status after you get your AOR.\nAfter you apply online, you immediately get an email that confirms you’ve successfully submitted your application. This email is not your AOR.\nWe need time to check that your application is complete. If it is, you’ll get your AOR.\nOur Client Support Centre agents do not have more information on processing times or how long it will take for you to receive your AOR.\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nCitizenship certificate (proof of citizenship) in Canada or the United States: Submitted by mail\nCheck your application status\nYou can use the client application status tool to check the status of your application online. It’s updated daily. To sign in to the client application status tool, you need your\nunique client identifier (UCI) or\napplication number\nYou can find your UCI and application number in your AOR.\nCheck the client application status tool\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nApplied on paper for a citizenship certificate from outside Canada and the United States: Wait until you get your AOR\nYou can only check your application status after you get your AOR. You’ll get your AOR after we\nreceive your application\nmake sure your application is complete\nIf you haven’t received your AOR, your application may be\nincomplete and on its way back to you or\ngoing through further review before we start processing it\nOur Client Support Centre agents do not have more information on processing times or how long it will take for you to receive your AOR.\nApplied on paper for a citizenship certificate from within Canada or the United States: Wait until you get your AOR\nYou can only check your application status after you get your AOR. You’ll get your AOR after we\nreceive your application\nIf you have a tracking number with a courier or postal service, you can check if they delivered your application to us.\nmake sure your application is complete\nIf you haven’t received your AOR, your application may be\nincomplete and on its way back to you or\ngoing through further review before we start processing it\nOur Client Support Centre agents do not have more information on processing times or how long it will take for you to receive your AOR.\nCitizenship certificate (proof of citizenship) outside Canada and the United States: Submitted by mail\nCheck your application status\nYou can use the client application status tool to check the status of your application online. It’s updated daily. To sign in to the client application status tool, you need your\nunique client identifier (UCI) or\napplication number\nYou can find your UCI and application number in your AOR.\nCheck the client application status tool\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nContact us to get your application number or unique client identifier (UCI)\nWhen we receive your application, we won’t automatically send you a confirmation.\nContact the Canadian embassy, high commission or consulate where you submitted your application to\nconfirm that we received your application\nget your unique client identifier (UCI) (opens in a new tab)\nOur Client Support Centre agents do not have additional information on processing times or how long it will take for you to receive your AOR.\nSearch of citizenship records: Submitted online\nCheck your application status\nSign in to your account to check your application status. Under View my submitted applications or profiles, click Check status and messages.\nSign in to your account\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nSearch of citizenship records in Canada or the United States: Submitted by mail\nCheck your application status\nYou can contact our Client Support Centre to get an update on your application status. Our Client Support Centre agents\ncan give you information about your application status\ndo not have more information on processing times and can’t tell you how much longer it will take to process your application\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nTravel documents for non-Canadians (refugee travel documents and certificates of identity)\nThe service standard for refugee travel documents and certificates of identity is 20 business days.\nThis is our commitment to process your application in a certain amount of time, under normal circumstances.\nIf it’s been less than this, we suggest you wait to contact us.\nIt’s normal for your application to take this long.\nComplex applications may take even longer than this.\nI applied more than 20 business days ago.\nTo check the status of your application, you have to contact us. You need to be in Canada to do so.\nSubmit a web form: Option 1 of 2\nYou can contact us using our web form.\nCall us: Option 2 of 2\nYou can use our automated telephone service to check the status of your application 24 hours a day, 7 days a week.\nWe also answer calls Monday to Friday, 8 a.m. to 4 p.m. (your local time), except for statutory holidays.\nCall our toll-free number\n1-888-242-2100\nTeletypewriter (TTY) service\nCall us via the Bell Relay Service if you are hearing impaired or if you have a speech impediment.\nVoice to TTY: 1-800-855-0511\nTTY to Voice: 711\nTTY to TTY: 1-800-855-1155\nSearch of citizenship records outside Canada and the United States: Submitted by mail\nCheck your application status\nTo get an update on your application, you can either\ncontact us using our web form or\ncontact the Canadian embassy, high commission or consulate where you submitted your application\nOur agents\ncan give you information about your application status\ndo not have more information on processing times and can’t tell you how much longer it will take us to process your application\nCurrent processing times\nYou can see how long it’s taking us to process your type of application right now.\nCheck our current processing times\nTop questions\nWhen can I check my application status?\nYou can check the status of your application after you receive an acknowledgement of receipt (AOR) letter or email from us. This confirms we received your application and that it's complete.\nBefore we send you an AOR or letter with your application number, we:\nreceive your application and add it to our processing queue\nopen it and check if it’s complete\nstart processing it, if it’s complete\nThis process can take a while. We’ll return your application if:\nit’s incomplete\nyou didn’t pay your fees\nwe receive it after a program pauses, closes or reaches its application limit\nYou won’t be able to check the status of your application if so.\nHow can I check if my application has been received?\nThe way to check if we received your application depends on how you applied.\nApplying online\nYou’ll see a confirmation page after you submit your application. You’ll also get an email:\ntelling you to check your account for a confirmation message and number, or\nconfirming you submitted your application\nKeep your confirmation information for your records. It can take a few hours for you to receive an email from us after you apply.\nApplying by mail\nUse a postal or courier service with a tracking number to ensure you get proof that your application was delivered.\nApplying at a visa application centre (VAC)\nVACs offer tracking services that tell you when your application has been received at our offices.\nHow can I update or ask about my application after it’s been submitted?\nIf we need more information to process your application, we’ll contact you by mail, email or through your account.\nIf you have a question about our request, you can:\nuse our web form\nask your question through your online account, if you have one.\nUpload a document with your question in place of the document we asked for. Make sure you keep your contact information updated. That way, we can contact you if we need to.\nUpdate your application\nIf you do need to change your contact information, keep checking your old contact information until we update your application.\nDon’t send us changes for your contact or application information by mail\nIf you do, we won’t acknowledge your request or update your application. This could delay your application.\nChange your mailing address\nThere are different ways of changing your address depending on your type of application and where you applied from.\nFind out how to change your address.\nChange other information\nUse our web form to tell us about changes to your situation, even if you applied online.\nExamples of changes include:\nmarriage or divorce\nbirth or adoption of a child\ndeath of an applicant or dependant\ngetting a new passport\nYou must submit a scanned copy of your new passport.\nchanges that could affect your eligibility for the program you’re applying for, including changes in your\njob situation\neducation\nlanguage skills\ncontact information updates, including\nemail\nphone number\nAsk about your application\nIf you have a question about your application you can:\nuse our web form\nask your question through your online account, if you have one."
+  },
+  {
+    "id": "hc-1201",
+    "question": "How do I change employers?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1201&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/extend.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-foreign-worker/temporary/find-need-labour-market-impact-assessment.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/work-permit-types/apply-foreign-mission-government-organization.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "To change employers, you must apply to change the conditions of your work permit.\nBefore you apply, you need some information and documents from your new employer. What you need will depend on if the employer needs a Labour Market Impact Assessment (LMIA) to hire you.\nIf your employer needs an LMIA\nYour employer must give you:\na new job offer letter\na new LMIA number, and\na new contract signed by you and your future employer\nIf you work in Quebec, you will also need a new Québec Acceptance Certificate.\nIf your employer doesn’t need an LMIA\nYour employer must give you the offer of employment number they received when they submitted your offer of employment.\nEmployer compliance exemptions\nSome LMIA-exempt employers don’t need to submit an offer of employment. Find out how to get a work permit for these jobs.\nLive-in caregivers and International Experience Canada participants have different instructions for changing employers."
+  },
+  {
+    "id": "hc-572",
+    "question": "What third-party language tests will you accept as proof I have adequate knowledge of English or French when I apply for citizenship?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=572&top=5",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/guide-0002-application-canadian-citizenship-under-subsection-5-1-adults-18-years-older.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "A third-party test is a test done by an organization that isn’t Immigration, Refugees and Citizenship Canada (IRCC).\nWe accept third-party test results as proof of your language ability from organizations including:\nCanadian English Language Proficiency Index Program:\nCELPIP General\nCELPIP General-LS: 2 skills version (listening and speaking)\nInternational English Language Testing System General training (IELTS - General)\nPearson Test of English (PTE Core)\nDiplôme approfondi de langue française (DALF) (in French)\nDiplôme d'études en langue française (DELF) (in French)\nTest de connaissance du français (TCF)\nTest de connaissance du français pour le Québec (TCFQ)\nTest d'évaluation de français Canada (TEF) (in French)\nTest d'évaluation de français (TEFAQ) (in French)\nTest d’Évaluation de Français (TEF) Intégration, Résidence et Nationalité (in French): 2 skills version (listening and speaking)\nThis test was previously known as “TEF pour naturalisation.”\nWe don’t accept any other third-party test results, even if they’re similar.\nVisit each organization’s website to learn how to write the exams. Since we don’t run them, we don’t track when and where they’re offered.\nIn some cases, you may send test results that you already sent to us or the Ministère de l’Immigration, de la Francisation et de l'Intégration (MIFI). We’ll accept the test results that you sent with your application for\nthe federal skilled worker class\nthe Canadian experience class\nthe Quebec-selected skilled worker program\nCheck the complete list of acceptable documents."
+  },
+  {
+    "id": "hc-1017",
+    "question": "I am currently living in or visiting a country that I am not a citizen of. Can I apply for a visitor visa at the local visa office?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1017&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/apply-visitor-visa.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If you are applying on paper we recommend that you apply for a visa from your home country. However, if you are legally admitted to the country you are currently in, you can apply at your nearest visa application centre (VAC). The VAC can help make sure your application is complete and that all proper documentation is included. You must state clearly on your application why you have not applied in your normal country of residence.\nYou can also apply for a visa online."
+  },
+  {
+    "id": "hc-667",
+    "question": "I graduated a while ago, then earned one-year of work experience and now I am back in school. Can I apply for permanent residence under the Canadian Experience Class?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=667&top=29",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility/find-national-occupation-code.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/submit-profile.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility/criteria-comprehensive-ranking-system.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "Yes, as long as you gained skilled work experience of at least one year in an occupation listed under the 2021 National Occupational Classification (NOC) as TEER Category 0, 1, 2 or 3.\nYour work experience must have been gained in Canada within the three years before we receive your Canadian Experience Class application. Work experience gained while studying full time on a student permit (for example, experience gained while on co-op) does not count.\nNote: Completing an Express Entry profile is the first step to immigrate to Canada permanently as a skilled worker. Completing an Express Entry profile does not guarantee that you will receive an Invitation to Apply for permanent residence. An Invitation to Apply for permanent residence will be based on your score and rank in the Express Entry pool using the Comprehensive Ranking System."
+  },
+  {
+    "id": "hc-294",
+    "question": "Is there a net worth requirement for the self-employed program?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=294&top=6",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/proof-funds.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "There is no regulated minimum net worth requirement. However, you will have to satisfy a visa officer that you have enough money to:\nsettle in Canada with your dependants and\nfinance the work on which your selection was based.\nFind out more about the funds you need."
+  },
+  {
+    "id": "hc-074",
+    "question": "How can I avoid delays or refusals in processing my application?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=074&top=3",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics/need-biometrics.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "To help avoid delays or a refusal, make sure that you:\ncarefully read the application guide for your immigration category and follow the instructions;\nproperly fill out, sign and date the application form(s);\nif required, provide biometrics (fingerprints and photos) as soon as possible within 30 days of receiving the request;\ninclude all the required documents as indicated on the application checklist;\npay the right fee using the correct method of payment;\ninclude the payment with your application; and\ndouble-check your application before submitting it.\nThings that can cause delays:\nYour medical and security screening takes longer than usual\nWe need to interview you\nYou communicate with us by mail instead of using an online account\nYou don’t respond to our requests for information quickly\nHigh numbers of applications"
+  },
+  {
+    "id": "hc-1632",
+    "question": "What do I do if the school I’m studying at loses its designated learning institution status?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1632&top=15",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/change-schools.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If the learning institution you’re studying at is de-designated while you’re studying there, you can either\nkeep studying at this learning institution until your current study permit expires, or\nsubmit a new application for a new study permit at a different designated learning institution (DLI)\nYou can’t apply for a study permit extension to keep studying at your current DLI if it loses its designation.\nLearn more about changing schools.\nIf you’ve deferred your enrolment\nIf you’ve deferred your enrolment and the learning institution that issued your letter of acceptance is de-designated before you start studying, you cannot start studying at that school.\nIf you’re in Canada with a valid study permit\nYou need to both\napply to and be accepted at a new DLI, and\napply for a new study permit with the documents associated with your new DLI\nIf your study permit has been approved, but not yet issued\nWe’ll send you a request to provide a new letter of acceptance from a new DLI."
+  },
+  {
+    "id": "hc-1234",
+    "question": "I see other websites advertising that I can apply for an eTA with them. Is there more than one website to apply for an eTA?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1234&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/eta.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/eta/apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/protect-fraud/internet-email-telephone.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "No. The Government of Canada website is the official place to apply for an eTA. Even authorized third parties that apply on behalf of someone else have to use this website to apply for an eTA. To find out if you need an eTA, answer the questions at the start of this website’s application form.\nTravellers who apply for an eTA are advised to be cautious in all dealings with companies that claim to offer help in getting an eTA. Although many of these companies have created websites that charge a fee to provide information and submit eTA applications through Immigration, Refugees and Citizenship Canada (IRCC), these companies are NOT operating on behalf of the Government of Canada.\nRead more on how to protect yourself."
+  },
+  {
+    "id": "hc-1186",
+    "question": "What is the employer compliance fee? How do I pay it?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1186&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-temporary-foreign/international-mobility-program.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-foreign-worker/temporary/temporary-foreign-worker-program.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/hire-temporary-foreign/find-need-labour-market-impact-assessment/employer-compliance-exemptions.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "The employer compliance fee is a fee that employers must pay to hire a temporary worker through the International Mobility Program (IMP).\nYou don’t need to pay the employer compliance fee if you hire a worker:\nwith a valid open work permit or\nthrough the Temporary Foreign Worker Program.\nTo pay, create an account in the Employer Portal and submit an offer of employment.\nEmployer compliance exemptions\nSome employers don’t need to pay the employer compliance fee when they are LMIA-exempt. Find out if you are exempt."
+  },
+  {
+    "id": "hc-747",
+    "question": "If I come to Canada under the Federal Skilled Trades Program, will I be qualified to work in any province or territory?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=747&top=29",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/become-candidate/eligibility/skilled-trades.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "Not necessarily. Standards and conditions of training for specific trades vary depending on the province or territory. (for example, ways to register apprentices, training curriculum, how to get accredited/certified/licensed)\nIt is up to you and your employer to make sure you have the documents needed to practice in the province or territory where you will work.\nWhen we assess your application, we may check that you meet the requirements to be certified, licensed or registered to work in a regulated occupation in Canada.\nIf you have a valid job offer from a Canadian employer but do not meet the requirements, we must be satisfied that you are capable of doing the job you were offered and that you are likely to qualify to be licensed or certified when in Canada.\nNote: Even if you get certified in one province or territory, you may not be able to practise in another. After you immigrate, if you want to work in a different province or territory, check the requirements of the regulatory body that governs trades for that province or territory."
+  },
+  {
+    "id": "hc-1327",
+    "question": "Why do I need an offer of employment number if I’m applying for a Working Holiday work permit?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1327&top=25",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/apply-work-permit.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "When you filled out your International Experience Canada (IEC) profile, you said that you have a job offer in Canada. That’s why you’re being asked in the form for an offer of employment number and other details about your employer in Canada.\nTo complete this part of the application, follow these steps:\nType “A9999999” in the offer of employment number field.\nSelect “No” to the question “Has your employer paid the Employer Compliance fee?”\nType “Non-applicable – Working Holiday” into the employer address fields."
+  },
+  {
+    "id": "hc-1021",
+    "question": "My minor child is applying for a visitor visa and will travel alone to Canada. What documents must they present with the application?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1021&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/minor-children-travelling-canada.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "In addition to the required documents for a visitor visa, you must include the following documents:\nA copy of the child’s birth certificate\nA letter of authorization, preferably in English or French, signed by their parent(s) or legal guardian.\nThe letter of authorization should include:\nthe parents’, or legal guardian’s, address(es) and telephone number(s), and\nthe name, address and telephone number of the custodian (the adult who will be responsible for the child while in Canada).\nFor more information, see Minor children travelling to Canada."
+  },
+  {
+    "id": "hc-1022",
+    "question": "I am travelling with my minor child without my spouse. What documents must I present?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1022&top=16",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/minor-children-travelling-canada.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "You must present the following documents:\nA copy of the child’s birth certificate\nA letter of authorization signed by the parent who is not travelling, containing their address and telephone number, in English or French if possible, and\nA photocopy of the non-accompanying parent’s signed passport or national identity card\nIf the parents are separated or divorced, and share custody of the child, the parent travelling with the child should carry copies of the legal custody documents.\nIf the parents are separated or divorced and one of them has sole custody of the child, the letter of authorization may be signed by that parent only and they should bring a copy of the custody papers.\nIf one of the child’s parents is deceased, the travelling parent should bring a copy of the death certificate.\nFor more information, see Minor children travelling to Canada."
+  },
+  {
+    "id": "hc-517",
+    "question": "How long can I stay in Canada while waiting for permanent residence?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=517&top=15",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/extend-stay.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "You can stay in Canada while waiting for your permanent residence as long as you maintain legal status. Temporary resident status is valid for a specific period of time and you must ensure that your status as a temporary resident remains valid while you are in Canada. Find out more about extending your stay."
+  },
+  {
+    "id": "hc-207",
+    "question": "How can I help a family member or friend apply to visit Canada?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=207&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/letter-invitation.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "If your friend or family member wants to visit Canada, they must apply to the Canadian visa office responsible for his or her country or region. A visa officer will review the application and decide whether to issue a visa.\nYou can help your friend or family member by writing a letter of invitation. It should explain how you will help the person. For example, you may offer to pay for plane tickets or accommodation. A letter of invitation can help, but it does not guarantee the person will get a visa."
+  },
+  {
+    "id": "hc-676",
+    "question": "Can I renew my post-graduation work permit?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=676&top=29",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/about.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/prepare/designated-learning-institutions-list.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/apply.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/extend-permit/bridging-open-work-permit.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/submit-profile.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility/criteria-comprehensive-ranking-system.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "No. Post-graduation work permits (PGWP) are a one-time opportunity for international students. Those students must have graduated from a PGWP-eligible program at a designated learning institution.\nIf you had to renew your passport\nYou can extend your PGWP with your new passport only if\nyou were eligible for a PGWP but\nyou didn’t get the full length because your passport was going to expire\nInclude this information in a letter of explanation when you apply to extend your PGWP.\nIf you’re an Express Entry applicant\nYou may be able to apply for a bridging open work permit if\nyou’re waiting for a decision on a permanent residence application under Express Entry\nyour current work permit expires in 4 months or less\nyou have valid status on your work permit\nyou’re currently in Canada\nCompleting an Express Entry profile doesn’t guarantee you’ll receive an Invitation to Apply for permanent residence. An Invitation to Apply for permanent residence will be based on your score and rank in the Express Entry pool. The Express Entry pool uses the Comprehensive Ranking System."
+  },
+  {
+    "id": "hc-1164",
+    "question": "If my Express Entry profile expires, will the system keep my information?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1164&top=29",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/submit-profile/next-steps-not-invited.html"
+    ],
+    "in_corpus": false,
+    "official_answer": "No, the system will not keep your information. We had planned to allow the system to save profile information, so it would be easier to complete a new profile when the first one expired. We have found that this option is not possible at this time. Should the option become available in the future, we will update this information online.\nIf your profile is about to expire, you must complete and submit a new one if you want to stay in the Express Entry pool.\nYou can save screen shots of your profile to make it easier to re-enter your data.\nDo not create a new profile until your existing one expires. If you decide to create and submit a new profile before your existing one expires, you will need to withdraw your existing profile first.\nFind more information."
+  },
+  {
+    "id": "hc-679",
+    "question": "I’m a Canadian citizen and my spouse is not. Can my spouse and dependent children work in Canada?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=679&top=17",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/work-permit-types.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/apply.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "It depends on the immigration status of your family members. If your family members are temporary residents (visitors), they have to apply for a work permit to be able to work.\nYour family members can apply for a work permit from within Canada if they are in 1 of the following situations:\nThey’re in Canada and eligible for an open work permit for sponsored spouses, common-law partners, conjugal partners and their accompanying dependent children.\nThey’re eligible to apply for a work permit supported by a labour market impact assessment (LMIA), which is an authorization from Employment and Social Development Canada that an employer needs in order to hire a foreign worker.\nThey’re eligible to apply for a work permit based on an exemption from the LMIA process.\nFind out how to apply for a work permit."
+  },
+  {
+    "id": "hc-1207",
+    "question": "How do I report a scam or a fraud?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1207&top=31",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/protect-fraud/report-fraud.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "How you report immigration fraud will depend on the type of fraud and if you are in or outside Canada.\nFind out how to report immigration fraud, abuse or scams."
+  },
+  {
+    "id": "hc-1326",
+    "question": "Can I travel with a specific person for International Experience Canada?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1326&top=25",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/become-candidate.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/permit/temporary/work-permit-types.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "There is no guarantee that you will both be invited to apply for a work permit through International Experience Canada (IEC).\nIf you both have profiles in an IEC pool, it is possible that you could both be invited to apply. This applies even if that person is your\nboyfriend or girlfriend;\nspouse or common-law partner;\nsibling;\nbest friend.\nIf one of you gets an invitation to apply before the other, you can accept or decline your invitation.\nBefore you make a decision, check the rounds of invitations page to learn more about your chances of getting an invitation to apply.\nIf you accept your invitation to apply\nYou can complete and submit your work permit application. Be aware that once we issue your port of entry (POE) letter, you can’t get a refund.\nIf your travelling partner isn’t invited to apply, they may be eligible for a different type of work permit outside the IEC program. In most cases, they will need a job offer before they apply for their own work permit.\nIf you decline your invitation to apply\nYou and your travelling partner might both be invited in a future round. Again, there is no guarantee."
+  },
+  {
+    "id": "hc-820",
+    "question": "How many applications to sponsor parents and grandparents do you accept each intake?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=820&top=14",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship/sponsor-parents-grandparents.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "The application target (the number of applications we’ll accept) for each intake is determined by the number of applications needed to reach the future admission target (the number of persons we’ll admit each year for permanent residence). The admission target for the parents and grandparents category is set annually for the next 3 years in the Immigration Levels Plan.\nFor the 2025 intake, the application target is 10,000.\nWe send as many invitations as we estimate will be needed to reach the application target. This means we issue more invitations than the application target since not everyone who is invited to apply will actually do so. For the 2025 intake, we’ll send 17,860 invitations.\nNumber of invitations sent and the application targets in previous intake years:\nIntake Year\nInvitations Sent\nApplication Target\n2024\n35,700\n20,500\n2023\n24,200\n15,000\n2022\n23,100\n15,000\n2021\n34,500\n30,000\n2020\n13,400\n10,000\n2019\n26,376\n20,000\n2018\n23,500\n17,000\n2017\n16,500\n10,000\n2016\n-\n10,000\n2015\n-\n5,000\n2014\n-\n5,000"
+  },
+  {
+    "id": "hc-1446",
+    "question": "Where is my status in Canada document number?",
+    "source_url": "https://ircc.canada.ca/english/helpcentre/answer.asp?qnum=1446&top=14",
+    "gold_urls": [
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship/sponsor-parents-grandparents/tell-us-you-want-sponsor-parent-grandparent.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/apply/urgently.html",
+      "https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-citizenship/proof-citizenship/search-records.html"
+    ],
+    "in_corpus": true,
+    "official_answer": "On your interest to sponsor form, you were required to provide the number of your status in Canada document.\nMake sure you submit the number of the same document you submit with your application, if you’re invited to apply. If the document number doesn’t match, we’ll return your application.\nNote: If you submitted a non-Canadian passport with your interest to sponsor form and you’re invited to apply, you need to be a permanent resident when you apply to be eligible to sponsor. In that case, when you apply you must include:\na copy of the foreign passport you submitted and\none of the documents below\nWe use this to confirm your status in Canada.\nSee examples below of where to find your status in Canada document number:\nCanadian birth certificate\nCanadian citizenship certificate or card\nPassport\nConfirmation of permanent residence (IMM 5292 or IMM 5688)\nPermanent resident card\nRecord of landing (IMM 1000)\nSecure certificate of Indian status\nCanadian birth certificate\nAlberta\nProvide the Registration No.\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a hyphen,\nfollowed by 2 numbers and a hyphen, and\nends in 6 numbers.\nBritish Columbia\nProvide the Registration No.\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a hyphen,\nfollowed by 2 numbers and a hyphen, and\nends in 6 numbers.\nManitoba\nProvide the Registration No. / No d’enregistrement\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a hyphen,\nfollowed by 2 numbers and a hyphen, and\nends in 6 numbers.\nNew Brunswick\nProvide the Registration No. / No d’enregistrement\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a space,\nfollowed by 2 numbers and a space, and\nends in 6 numbers.\nNewfoundland and Labrador\nProvide the Registration No.\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a hyphen,\nfollowed by 2 numbers and a hyphen, and\nends in 6 numbers.\nNorthwest Territories\nProvide the Registration No. / No d’enregistrement\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a hyphen,\nfollowed by 2 numbers and a hyphen, and\nends in 6 numbers.\nNova Scotia\nProvide the Registration No. / No d’enregistrement\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a space,\nfollowed by 2 numbers and a space, and\nends in 6 numbers.\nNunavut\nImage not available\nProvide the Registration No. / No d’enregistrement\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a space,\nfollowed by 2 numbers and a space, and\nends in 6 numbers.\nOntario\nProvide the Registration No. / No d’enregistrement\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a hyphen,\nfollowed by 2 numbers and a hyphen, and\nends in 6 numbers.\nPrince Edward Island\nProvide the Registration No. / No d’enregistrement\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a space,\nfollowed by 2 numbers and a space, and\nends in 6 numbers.\nQuebec birth certificate\nProvide the No d’inscription.\nIt has 13 numbers.\nWe’ll only accept birth certificates issued by the Directeur de l’état civil.\nSaskatchewan\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a hyphen,\nfollowed by 2 numbers and a hyphen, and\nends in 6 numbers.\nYukon\nProvide the Registration No. / No d’enregistrement\nIt has 12 numbers in this order:\nbegins with 4 numbers (your birth year) and a space,\nfollowed by 2 numbers and a space, and\nends in 6 numbers.\nCanadian citizenship certificate or card\nProvide the Certificate No.\nIt’s at the back of your citizenship certificate, under the heading Description – Signalement.\nIt has 8 characters in this order:\nbegins with 1 letter, and\nends in 7 numbers.\nIf you don’t have your citizenship certificate or card, you can apply for a\ncitizenship certificate urgently (we no longer issue citizenship cards), or\nsearch of citizenship records urgently\nCanadian passport\nProvide the Passport No. / No de passport\nYou can find this number on your passport information page, on the top right corner, or on the bottom left corner\nSince May 10, 2023, new passports have 9 characters and includes letters and numbers in this order:\nbegins with a letter,\nthe next 6 characters are numbers, and\nends in 2 letters.\nConfirmation of permanent residence (IMM 5292 or IMM 5688)\nProvide the Document No.\nIt has 10 characters and includes letters and numbers in this order:\nbegins with the letter T, and\nends in 9 numbers.\nPermanent resident card\nProvide the ID No. / No ID.\nIt has 8 numbers in this order:\nbegins with 4 numbers and a hyphen, and\nends in 4 numbers.\nRecord of landing (IMM 1000)\nOnly use this document as your proof of status in Canada document if you didn’t receive a permanent resident card.\nProvide your Record of Landing number\nIt starts with a W, followed by nine numbers.\nSecure certificate of Indian status\nProvide the Registration No. / No d’inscription\nIt has 10 numbers."
+  }
+]

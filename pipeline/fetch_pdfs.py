@@ -13,7 +13,7 @@ import requests
 from bs4 import BeautifulSoup
 from protego import Protego
 
-RAW_DIR = Path(__file__).resolve().parent / "data" / "raw"
+RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 ROBOTS_URL = "https://www.canada.ca/robots.txt"
 USER_AGENT = (
     "IRCC-RAG-bot/1.0 (research crawl; respects robots.txt; "

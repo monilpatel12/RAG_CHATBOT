@@ -1,4 +1,4 @@
-"""Measure retrieval (Recall@6) and, with --with-generation, answers (citation hit rate) on eval/questions.json."""
+"""Measure retrieval (Recall@6) and, with --with-generation, answers (citation hit rate) on quality/eval/questions.json."""
 
 import argparse
 import json
@@ -11,17 +11,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 EVAL_DIR = Path(__file__).resolve().parent
-ROOT = EVAL_DIR.parent
+ROOT = EVAL_DIR.parents[1]  # project root (quality/eval/ is in quality/)
 sys.path.insert(0, str(ROOT))
 
 import retrieve as retrieval  # noqa: E402  (module import: last_* lists are reassigned per call)
 from fetch_helpcentre_questions import canonicalize  # noqa: E402
-from ingest import BM25_TOP_K, DENSE_TOP_K, EMBEDDING_MODEL  # noqa: E402
 
 QUESTIONS_PATH = EVAL_DIR / "questions.json"
 PARTIAL_PATH = EVAL_DIR / "results.partial.jsonl"
 RESULTS_PATH = EVAL_DIR / "results.json"
-PROTECTED_TAGS = ("v1_baseline",)  # never overwrite eval/results_v1_baseline.json
+PROTECTED_TAGS = ("v1_baseline",)  # never overwrite quality/eval/results_v1_baseline.json
 TAG_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 RUN_CONFIG_KEY = "run_config"  # stored on each partial line for resume safety
 REQUIRED_KEYS = ("id", "question", "gold_urls", "in_corpus")
@@ -37,6 +36,7 @@ DEFAULT_EVAL_CHAIN = (
     "nvidia:minimaxai/minimax-m3.1-flash,"
     "nvidia:moonshotai/kimi-k3.1-pro"
 )
+NO_CANDIDATE_CAP = "none"  # --candidate-chunks-per-page none: no per-URL cap before the rerank cut
 MODE_RETRIEVAL = "retrieval"
 MODE_GENERATION = "retrieval+generation"
 
@@ -44,7 +44,7 @@ MODE_GENERATION = "retrieval+generation"
 def load_questions(path: Path) -> list[dict]:
     questions = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(questions, list) or not questions:
-        raise ValueError(f"{path} is empty; run eval/fetch_helpcentre_questions.py first")
+        raise ValueError(f"{path} is empty; run quality/eval/fetch_helpcentre_questions.py first")
     seen = set()
     for index, record in enumerate(questions):
         missing = [key for key in REQUIRED_KEYS if key not in record]
@@ -71,12 +71,12 @@ def output_paths(tag: str | None) -> tuple[Path, Path]:
 
 
 def run_config(llm_chain: str | None) -> dict:
-    """Settings actually in use; stored in results and on every partial line."""
+    """Settings actually in use (EMBEDDING_MODEL, COLLECTION, DEVICE included); stored in results and partials."""
+    settings = retrieval.current_settings()
     return {
-        **retrieval.current_settings(),
-        "BM25_TOP_K": BM25_TOP_K,
-        "DENSE_TOP_K": DENSE_TOP_K,
-        "EMBEDDING_MODEL": EMBEDDING_MODEL,
+        **settings,
+        "BM25_TOP_K": settings["SEARCH_DEPTH"],
+        "DENSE_TOP_K": settings["SEARCH_DEPTH"],
         "MODE": MODE_GENERATION if llm_chain else MODE_RETRIEVAL,
         "LLM_CHAIN": llm_chain,
     }
@@ -153,6 +153,7 @@ def evaluate_question(question: dict, answer_fn=None) -> dict:
         "gold_urls": question["gold_urls"],
         "retrieved": [
             {
+                "chunk_id": row["chunk_id"],
                 "url": row["url"],
                 "section": row["section"],
                 "rerank_score": row["rerank_score"],
@@ -164,6 +165,7 @@ def evaluate_question(question: dict, answer_fn=None) -> dict:
         "hit_at_6": first_hit_rank is not None,
         "first_hit_rank": first_hit_rank,
         "candidate_hit": any(canonicalize(url) in gold for url in retrieval.last_candidate_urls),
+        "collapsed": retrieval.last_collapsed,  # candidates skipped as near-duplicates
         "timings_ms": {name: secs * MS_PER_SECOND for name, secs in retrieval.last_timings.items()},
         "scored_candidates": retrieval.last_scored_candidates,
     }
@@ -312,15 +314,38 @@ def load_answer_fn(llm_chain: str):
     return answer
 
 
+def candidate_cap(value: str) -> int | str:
+    """--candidate-chunks-per-page: an int >= 1, or NO_CANDIDATE_CAP."""
+    if value == NO_CANDIDATE_CAP:
+        return value
+    if not value.isdigit() or int(value) < 1:
+        raise argparse.ArgumentTypeError(f"must be an int >= 1 or {NO_CANDIDATE_CAP}, got {value!r}")
+    return int(value)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Measure retrieval Recall@6 on eval/questions.json")
+    parser = argparse.ArgumentParser(description="Measure retrieval Recall@6 on quality/eval/questions.json")
     parser.add_argument("--limit", type=int, help="evaluate only the first N questions")
     parser.add_argument("--fresh", action="store_true", help="delete the partial results file first")
-    parser.add_argument("--tag", help="write eval/results_<tag>.json and eval/results_<tag>.partial.jsonl")
-    parser.add_argument("--rerank-model", help="FastEmbed TextCrossEncoder model name")
+    parser.add_argument("--tag", help="write quality/eval/results_<tag>.json and quality/eval/results_<tag>.partial.jsonl")
+    parser.add_argument("--embedding", choices=tuple(retrieval.EMBEDDINGS), help="dense embedding and collection")
+    parser.add_argument("--rerank-model", help="FastEmbed TextCrossEncoder model name, or none")
     parser.add_argument("--candidates", type=int, help="RRF-fused chunks sent to the reranker")
     parser.add_argument("--max-per-url", type=int, help="max chunks per URL in the final top-6")
-    parser.add_argument("--query-instruction", choices=("on", "off"), help="BGE query instruction for dense search")
+    parser.add_argument("--query-instruction", choices=("on", "off"), help="embedding's query prefix for dense search")
+    parser.add_argument("--bm25-tokenizer", choices=tuple(retrieval.BM25_TOKENIZERS), help="BM25 tokenizer")
+    parser.add_argument("--search-depth", type=int, help="results taken from BM25 and from dense before RRF")
+    parser.add_argument(
+        "--candidate-chunks-per-page",
+        type=candidate_cap,
+        help=f"max candidates per URL before the rerank cut: an int >= 1, or {NO_CANDIDATE_CAP}",
+    )
+    parser.add_argument(
+        "--one-chunk-per-page", action="store_true", default=None, help="alias for --candidate-chunks-per-page 1"
+    )
+    parser.add_argument(
+        "--near-duplicates", choices=retrieval.NEAR_DUPLICATE_MODES, help="keep or collapse near-duplicate candidates"
+    )
     parser.add_argument("--with-generation", action="store_true", help="also answer each question (no cache)")
     parser.add_argument("--llm-chain", help=f"provider:model[,provider:model] (default: {DEFAULT_EVAL_CHAIN})")
     args = parser.parse_args()
@@ -331,11 +356,21 @@ def main() -> None:
     llm_chain = (args.llm_chain or DEFAULT_EVAL_CHAIN) if args.with_generation else None
     answer_fn = load_answer_fn(llm_chain) if llm_chain else None
     partial_path, results_path = output_paths(args.tag)
+    candidate_kwargs = {}  # left out when not given: None would mean "no cap"
+    if args.candidate_chunks_per_page is not None:
+        cap = args.candidate_chunks_per_page
+        candidate_kwargs["candidate_chunks_per_page"] = None if cap == NO_CANDIDATE_CAP else cap
     retrieval.configure(
+        embedding=args.embedding,
         rerank_model=args.rerank_model,
         rerank_candidates=args.candidates,
         max_chunks_per_url=args.max_per_url,
         use_query_instruction=None if args.query_instruction is None else args.query_instruction == "on",
+        bm25_tokenizer=args.bm25_tokenizer,
+        search_depth=args.search_depth,
+        one_chunk_per_page=args.one_chunk_per_page,
+        near_duplicates=args.near_duplicates,
+        **candidate_kwargs,
     )
     config = run_config(llm_chain)
     print(f"config: {config}")

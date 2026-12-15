@@ -2,9 +2,12 @@
 
 import time
 
+from ingest import check_onnx_provider, onnx_options
+
 # Default; set_model() may override before loading (bge-reranker-base stays available via eval --rerank-model).
-RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"  # eval Dec 8: R@6 0.466 vs 0.411 baseline; ~0.65 s rerank vs ~19 s
-RERANK_THREADS = 8
+# judged eval Dec 14 (Step E, n=98): Answered@6 69 vs 60 without a reranker, 64 for bge-reranker-v2-m3 (6 s); ~0.6 s per query on the GPU
+RERANK_MODEL = "BAAI/bge-reranker-base"
+RERANK_THREADS = 8  # ONNX_DEVICE=cpu only
 RERANK_BATCH_SIZE = 16  # small batches keep RAM low
 
 _model_name = RERANK_MODEL
@@ -35,10 +38,13 @@ def model_name() -> str:
 def _get_reranker():
     global _reranker
     if _reranker is None:
+        options = onnx_options(RERANK_THREADS)  # device from ONNX_DEVICE, shared with the embedder
         from fastembed.rerank.cross_encoder import TextCrossEncoder
 
         _validate_model_name(_model_name)
-        _reranker = TextCrossEncoder(model_name=_model_name, threads=RERANK_THREADS)
+        model = TextCrossEncoder(model_name=_model_name, **options)
+        check_onnx_provider(model, _model_name)
+        _reranker = model
     return _reranker
 
 

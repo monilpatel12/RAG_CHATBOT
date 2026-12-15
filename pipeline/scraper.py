@@ -37,7 +37,7 @@ FETCH_TIMEOUT_SECONDS = 60
 DEPTH_PRIORITY_BFS = 1
 HTML_SUFFIXES = (".html", ".htm")
 
-RAW_DIR = Path(__file__).resolve().parent / "data" / "raw"
+RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 
 
 def canonicalize(url: str) -> str:

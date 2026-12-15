@@ -115,7 +115,7 @@ def print_baseline() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare reranker variants offline from saved scores")
-    parser.add_argument("results", nargs="+", type=Path, help="eval/results_<tag>.json files with scored_candidates")
+    parser.add_argument("results", nargs="+", type=Path, help="quality/eval/results_<tag>.json files with scored_candidates")
     args = parser.parse_args()
 
     print_baseline()

@@ -1,0 +1,228 @@
+{
+  "run_at": "2026-12-15T01:38:38.649900+00:00",
+  "judge_model": "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "prompt_version": "v1",
+  "runs": [
+    {
+      "run": "results_v3_current",
+      "n": 98,
+      "answered_at_6": 0.6122448979591837,
+      "answered_at_3": 0.5612244897959183,
+      "mrr": 0.44421768707483,
+      "recall_at_6": 0.3673469387755102,
+      "retrieval_ms_median": 802.2111999998742
+    },
+    {
+      "run": "results_v3_new_bge",
+      "n": 98,
+      "answered_at_6": 0.6632653061224489,
+      "answered_at_3": 0.5510204081632653,
+      "mrr": 0.49251700680272115,
+      "recall_at_6": 0.40816326530612246,
+      "retrieval_ms_median": 4557.016400000066
+    },
+    {
+      "run": "results_v3_new_bge_gpu",
+      "n": 98,
+      "answered_at_6": 0.6632653061224489,
+      "answered_at_3": 0.5510204081632653,
+      "mrr": 0.49251700680272115,
+      "recall_at_6": 0.3979591836734694,
+      "retrieval_ms_median": 588.9138499987894
+    },
+    {
+      "run": "results_v3_qwen3_norerank",
+      "n": 98,
+      "answered_at_6": 0.6122448979591837,
+      "answered_at_3": 0.5306122448979592,
+      "mrr": 0.46547619047619043,
+      "recall_at_6": 0.3469387755102041,
+      "retrieval_ms_median": 159.062200000335
+    },
+    {
+      "run": "results_v3_qwen3_bge",
+      "n": 98,
+      "answered_at_6": 0.7040816326530612,
+      "answered_at_3": 0.5816326530612245,
+      "mrr": 0.5154761904761905,
+      "recall_at_6": 0.37755102040816324,
+      "retrieval_ms_median": 607.2454500026652
+    },
+    {
+      "run": "results_v3_qwen3_bgem3",
+      "n": 98,
+      "answered_at_6": 0.6530612244897959,
+      "answered_at_3": 0.6020408163265306,
+      "mrr": 0.523809523809524,
+      "recall_at_6": 0.3469387755102041,
+      "retrieval_ms_median": 6168.007599997509
+    }
+  ],
+  "comparisons": [
+    {
+      "run": "results_v3_new_bge",
+      "against": "results_v3_current",
+      "gained": [
+        "hc-514",
+        "hc-1463",
+        "hc-343",
+        "hc-056",
+        "hc-1485",
+        "hc-1558",
+        "hc-474",
+        "hc-1116",
+        "hc-1477",
+        "hc-667",
+        "hc-074",
+        "hc-747"
+      ],
+      "lost": [
+        "hc-1560",
+        "hc-1222",
+        "hc-1135",
+        "hc-740",
+        "hc-952",
+        "hc-477",
+        "hc-676"
+      ]
+    },
+    {
+      "run": "results_v3_new_bge_gpu",
+      "against": "results_v3_current",
+      "gained": [
+        "hc-514",
+        "hc-1463",
+        "hc-343",
+        "hc-056",
+        "hc-1485",
+        "hc-1558",
+        "hc-474",
+        "hc-1116",
+        "hc-1477",
+        "hc-667",
+        "hc-074",
+        "hc-747"
+      ],
+      "lost": [
+        "hc-1560",
+        "hc-1222",
+        "hc-1135",
+        "hc-740",
+        "hc-952",
+        "hc-477",
+        "hc-676"
+      ]
+    },
+    {
+      "run": "results_v3_qwen3_norerank",
+      "against": "results_v3_current",
+      "gained": [
+        "hc-514",
+        "hc-1463",
+        "hc-056",
+        "hc-1558",
+        "hc-1520",
+        "hc-1116",
+        "hc-255",
+        "hc-667",
+        "hc-074",
+        "hc-747"
+      ],
+      "lost": [
+        "hc-1560",
+        "hc-197",
+        "hc-1135",
+        "hc-740",
+        "hc-952",
+        "hc-477",
+        "hc-349",
+        "hc-1201",
+        "hc-1022",
+        "hc-676"
+      ]
+    },
+    {
+      "run": "results_v3_qwen3_bge",
+      "against": "results_v3_current",
+      "gained": [
+        "hc-514",
+        "hc-1463",
+        "hc-343",
+        "hc-041",
+        "hc-056",
+        "hc-1558",
+        "hc-474",
+        "hc-1520",
+        "hc-1116",
+        "hc-1477",
+        "hc-255",
+        "hc-667",
+        "hc-074",
+        "hc-747"
+      ],
+      "lost": [
+        "hc-1135",
+        "hc-477",
+        "hc-349",
+        "hc-1022",
+        "hc-676"
+      ]
+    },
+    {
+      "run": "results_v3_qwen3_bgem3",
+      "against": "results_v3_current",
+      "gained": [
+        "hc-1463",
+        "hc-343",
+        "hc-041",
+        "hc-056",
+        "hc-1558",
+        "hc-1520",
+        "hc-1012",
+        "hc-1116",
+        "hc-1477",
+        "hc-667",
+        "hc-074",
+        "hc-747"
+      ],
+      "lost": [
+        "hc-1366",
+        "hc-1135",
+        "hc-952",
+        "hc-477",
+        "hc-349",
+        "hc-1201",
+        "hc-1022",
+        "hc-676"
+      ]
+    }
+  ],
+  "no_run_answers": [
+    "hc-934",
+    "hc-304",
+    "hc-1260",
+    "hc-961",
+    "hc-030",
+    "hc-1306",
+    "hc-1123",
+    "hc-187",
+    "hc-007",
+    "hc-1562",
+    "hc-907",
+    "hc-1136",
+    "hc-965",
+    "hc-1304",
+    "hc-675",
+    "hc-951",
+    "hc-1017",
+    "hc-294",
+    "hc-1327",
+    "hc-207",
+    "hc-1326",
+    "hc-1446"
+  ],
+  "left_out_no_official_answer": [
+    "hc-448",
+    "hc-453"
+  ]
+}

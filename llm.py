@@ -270,10 +270,24 @@ def _try_model(provider, model, system, messages, max_tokens, validate) -> tuple
     raise AssertionError("unreachable")
 
 
-def complete(system: str, messages: list[dict], validate=None, max_tokens: int = MAX_TOKENS) -> dict:
-    """Try the chain top to bottom; return the first valid answer plus "attempts" (earlier failures)."""
+def complete(
+    system: str,
+    messages: list[dict],
+    validate=None,
+    max_tokens: int = MAX_TOKENS,
+    chain: list[tuple[str, str]] | None = None,
+) -> dict:
+    """Try the chain top to bottom; return the first valid answer plus "attempts" (earlier failures).
+
+    chain: (provider, model) pairs to use instead of get_chain() (LLM_CHAIN or DEFAULT_CHAIN).
+    """
     _check_messages(messages)
-    chain = get_chain()
+    if chain is None:
+        chain = get_chain()
+    else:
+        unknown = [provider for provider, _ in chain if provider not in PROVIDERS]
+        if not chain or unknown:
+            raise ValueError(f"chain must list (provider, model) pairs with known providers, got {chain!r}")
     usable = [(provider, model) for provider, model in chain if _api_key(provider)]
     if not usable:
         raise RuntimeError("no LLM configured: set NVIDIA_API_KEY and/or GEMINI_API_KEY in .env")

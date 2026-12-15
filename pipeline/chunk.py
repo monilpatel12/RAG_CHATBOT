@@ -8,8 +8,8 @@ from urllib.parse import urlsplit
 
 import tiktoken
 
-CLEAN_DIR = Path(__file__).resolve().parent / "data" / "clean"
-CHUNKS_PATH = Path(__file__).resolve().parent / "data" / "chunks.jsonl"
+CLEAN_DIR = Path(__file__).resolve().parents[1] / "data" / "clean"
+CHUNKS_PATH = Path(__file__).resolve().parents[1] / "data" / "chunks.jsonl"
 CHUNKS_TMP_PATH = CHUNKS_PATH.with_suffix(".jsonl.tmp")
 
 # Child limits apply to the full embedded text (title + section prefix + body).
