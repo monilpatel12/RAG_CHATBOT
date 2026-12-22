@@ -31,10 +31,8 @@ LATENCY_PERCENTILE = 95
 MS_PER_SECOND = 1000
 LLM_CHAIN_ENV = "LLM_CHAIN"  # read by llm.py; set before generate/llm are imported
 # NVIDIA only by default: Gemini's 20/day free quota would run out partway, and one run must not mix models.
-DEFAULT_EVAL_CHAIN = (
-    "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,"
-    "nvidia:minimaxai/minimax-m3.1-flash"
-)
+# minimax removed Dec 21 (timed out on every ping).
+DEFAULT_EVAL_CHAIN = "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"
 NO_CANDIDATE_CAP = "none"  # --candidate-chunks-per-page none: no per-URL cap before the rerank cut
 MODE_RETRIEVAL = "retrieval"
 MODE_GENERATION = "retrieval+generation"

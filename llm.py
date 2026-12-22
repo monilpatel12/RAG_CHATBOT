@@ -22,9 +22,9 @@ PROVIDERS = {
     "nvidia": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY"),
     "google": ("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY"),
 }
+# minimaxai/minimax-m3.1-flash removed Dec 21: timed out (60 s) on every --ping that day, costing ~2 min per fallback.
 DEFAULT_CHAIN = [
     ("nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b"),
-    ("nvidia", "minimaxai/minimax-m3.1-flash"),
     ("google", "gemini-4-hydrogen"),
     ("google", "gemini-3.8-flash"),
     ("google", "gemini-3.5-flash-lite"),
