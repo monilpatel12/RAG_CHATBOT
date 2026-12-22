@@ -3,7 +3,7 @@
 Read `docs/PROJECT_CONTEXT.md` first. Do only the task in the current prompt. Nothing else.
 
 ## Scope
-Phase 2 is in progress (Phase 1 data pipeline is done).
+Phase 2 is in progress (Phase 1 data pipeline is done). Remaining work runs as phases A to E in `docs/ROADMAP.md`: Phase A (baseline end-to-end eval) is done (Dec 22); Phase B (experiments and defaults) is next.
 Allowed: reranker (`rerank.py`), hybrid retrieval (`retrieve.py`), the LLM client with failover (`llm.py`), answer generation (`generate.py`), the semantic cache (`cache.py`), the Streamlit UI (`app.py`), and eval (`quality/eval/`).
 LLMs: only NVIDIA and Google Gemini, free tier, through the `openai` SDK.
 Still out of scope: agents, the reasoning engine, human validation, stress testing, LangChain, Ollama or any local LLM, DeepSeek, OpenRouter, any paid model.
@@ -40,6 +40,7 @@ Phase 1 data scripts live in `pipeline/` (run them from the project root, e.g. `
 - `quality/eval/judge.py` — grade retrieved passages against the official answers, compare runs
 - `quality/eval/run_testset.py` — end-to-end eval on `quality/eval/testset.json` (answers as the app does, judges grade them), writes `quality/eval/report_<tag>.json`
 - `quality/eval/questions.json` — eval questions
+- `quality/eval/label_check.csv`, `quality/eval/answer_sample.csv` — human checks of the labels and the answer judge (owner fills them; agents never do)
 - `quality/eval/archive/` — old retrieval eval results
 - `docs/` — `PROJECT_CONTEXT.md` (decisions, results) and `PHASE2_PROMPTS.md` (agent prompts)
 

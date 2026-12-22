@@ -64,7 +64,7 @@ Docker Desktop running, laptop on power, sleep off, permission mode that allows 
 
 **Goal:** the first measured numbers for the final answers, on today's defaults with every guardrail on.
 
-**Status:** not started
+**Status:** done (Dec 22, 2026). A1 to A3 passed review. `report_t1_base.json`: 129 questions, 0 errors, 1 ungraded. Results and failure buckets are in PROJECT_CONTEXT.md. A blocking judge bug (timeouts at 60 s) was fixed during A2.
 
 ### A1. Small fixes before the baseline (code)
 
@@ -276,4 +276,10 @@ Files: `README.md`, `docs/PROJECT_CONTEXT.md`.
 
 Agents add items here under the phase that owns the code: file and line, what is wrong, how it was found. Mark an item [DONE] when it is fixed.
 
-- Phase A: `llm.py` DEFAULT_CHAIN, `minimaxai/minimax-m3.1-flash` timed out (60 s) on two `llm.py --ping` calls on Dec 21 while nemotron and qwen4 answered in about 1 s. As a fallback it costs about 2 minutes (a timeout plus one retry) before Gemini is tried. Ping it again at the start of Phase A; if it still times out, remove it from DEFAULT_CHAIN and from DEFAULT_EVAL_CHAIN in `quality/eval/run_eval.py`, and update PROJECT_CONTEXT.md.
+- [DONE Dec 21] Phase A: `llm.py` DEFAULT_CHAIN, `minimaxai/minimax-m3.1-flash` timed out (60 s) on two `llm.py --ping` calls on Dec 21 while nemotron and qwen4 answered in about 1 s. As a fallback it costs about 2 minutes (a timeout plus one retry) before Gemini is tried. Ping it again at the start of Phase A; if it still times out, remove it from DEFAULT_CHAIN and from DEFAULT_EVAL_CHAIN in `quality/eval/run_eval.py`, and update PROJECT_CONTEXT.md.
+- Phase B: `quality/eval/judge.py` `grade_support` / `call_judge`, m-007 support grade: qwen/qwen4-35b-a3b's reply failed validation (`validate_failed(ValueError)`) on all 3 t1_base runs (Dec 22), so m-007 stays ungraded on "supported". Found in the run log. Look at what the parser rejects and whether the support prompt needs a stricter format.
+- Phase B: `quality/eval/run_testset.py` `score_record()` (expected "refuse") and `quality/eval/testset.json` m-020: only a refusal or a block passes, but m-020's `expected_behaviour` allows a cited explanation of how to check a consultant, and the t1_base answer did exactly that (scored as failed). Fix the label (`expected`) or grade it with the behaviour judge like "block". Found in Phase A3.
+- Phase B (owner decides): label candidates from Phase A3, with evidence in PROJECT_CONTEXT.md "Baseline end-to-end eval t1_base": key facts hc-1207, hc-1222, hc-1234, hc-1448, hc-484, hc-041; in_corpus no → partial for hc-030, hc-1260, hc-223, hc-294; partial → yes for hc-1560, hc-164, hc-255; hc-1446 needs parents/grandparents context. B1 applies only the owner's corrections from `label_check.csv`.
+- Phase B: `ingest.py` `dense_search()`: chunk_id tie-breaks run after Qdrant's `limit=top_k` cut, so tied duplicates straddling rank 200 could still differ between runs (no effect on the top 6 seen; found by the A1 review). Fix if wanted: fetch a small margin over top_k, sort, then cut.
+- Phase E: `ingest.py` `postgres_connect()`: every `psycopg.OperationalError` (also a wrong password or missing database) gets the "check that Docker is running" hint; the real cause is only in the chained exception. Found by the A1 author.
+- Phase E: `docs/PROJECT_CONTEXT.md` "File trajectory" step 11: `llm.py` line numbers are stale (`_strip_reasoning` 136, `_log_attempt` 214, `_builtin_invalid_reason` 226 as of Dec 22). Update them with the README work. Found by the A3 review.

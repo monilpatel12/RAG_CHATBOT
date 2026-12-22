@@ -101,7 +101,7 @@ Two harnesses, both calling the production code with the cache off.
 
 ### Reliability and operations
 
-- **Failover:** 2 NVIDIA models, then 3 Gemini models, all through the `openai` SDK. One retry on timeouts, 5xx and connection errors; a cooldown on rate limits (60 s), retired models (6 h) and bad keys (24 h). If every model fails, the UI shows a "busy" message.
+- **Failover:** 1 NVIDIA model, then 3 Gemini models (minimax removed Dec 21, Phase A), all through the `openai` SDK. One retry on timeouts, 5xx and connection errors; a cooldown on rate limits (60 s), retired models (6 h) and bad keys (24 h). If every model fails, the UI shows a "busy" message.
 - **Rate limiting:** NVIDIA calls are spaced to stay under the free-tier limit; the app limits questions per session and per process.
 - **Versioning:** `CORPUS_VERSION` is part of the cache lookup and is saved with eval results, so a version bump makes old cached answers unreachable.
 - **Observability:** `llm.py` logs provider, model, status, latency and token counts per call. `retrieve.py` records time per stage, and `answer()` returns timings for the scope check, rewrite, retrieval and LLM. The UI shows total time, model and cache status under each answer.
@@ -115,7 +115,7 @@ Two harnesses, both calling the production code with the cache off.
 - Storage: PostgreSQL (docs/chunk metadata, source of truth), Qdrant (vectors only).
 - Embeddings: FastEmbed only, model `BAAI/bge-base-en-v1.5`, 768 dims, local, $0. Do NOT use BAAI/bge-m3 with FastEmbed TextEmbedding — Python FastEmbed 0.9.1 does not list it as a dense model (it rejects it with "Model BAAI/bge-m3 is not supported in TextEmbedding"). Do not use FastEmbed default (bge-small, 384d), do not use OpenAI embeddings. Pin this model in ingest.py and requirements.txt. (BGE-M3 is not needed: the project is English only.) bge-base truncates input at 512 of its own WordPiece tokens.
 - Reranker (Phase 2): FastEmbed TextCrossEncoder (ONNX, CPU), local only, no API. Default (Dec 8, 2026): `Xenova/ms-marco-MiniLM-L-6-v2`, 20 candidates, 1 chunk per URL, BGE query instruction on. `BAAI/bge-reranker-base` stays available through `quality/eval/run_eval.py --rerank-model`. Reason: the retrieval variants eval table (Dec 8) — R@6 0.466 vs 0.411 baseline, ~0.65 s rerank vs ~19 s. FastEmbed chosen over sentence-transformers: already installed, torch here is CPU-only.
-- Generation (Phase 2): hosted LLMs through OpenAI-compatible APIs, `openai` SDK (sync OpenAI client, openai==3.62.2), failover chain in llm.py. Providers: NVIDIA and Google Gemini only (free tier). Chain: nvidia/nemotron-3.5-super-vl-120b-a12b → minimaxai/minimax-m3.1-flash → gemini-4-hydrogen → gemini-3.8-flash → gemini-3.5-flash-lite. No Ollama, DeepSeek, OpenRouter or paid models. moonshotai/kimi-k3.1-pro was removed from the chain and the eval on Dec 21, 2026 (user): it did not respond in any test. The answer judge is qwen/qwen4-35b-a3b on NVIDIA (judge only, not in the chain). Keys in .env: NVIDIA_API_KEY, GEMINI_API_KEY. Gemini free tier may use the content sent for training, so the UI warns users not to type personal details.
+- Generation (Phase 2): hosted LLMs through OpenAI-compatible APIs, `openai` SDK (sync OpenAI client, openai==3.62.2), failover chain in llm.py. Providers: NVIDIA and Google Gemini only (free tier). Chain: nvidia/nemotron-3.5-super-vl-120b-a12b → gemini-4-hydrogen → gemini-3.8-flash → gemini-3.5-flash-lite. No Ollama, DeepSeek, OpenRouter or paid models. moonshotai/kimi-k3.1-pro was removed from the chain and the eval on Dec 21, 2026 (user): it did not respond in any test. minimaxai/minimax-m3.1-flash was removed from the chain and from `run_eval.py` DEFAULT_EVAL_CHAIN on Dec 21, 2026 (Phase A, Backlog rule): `llm.py --ping` timed out at 60 s again while nemotron answered in 1.5 s. The answer judge is qwen/qwen4-35b-a3b on NVIDIA (judge only, not in the chain). Keys in .env: NVIDIA_API_KEY, GEMINI_API_KEY. Gemini free tier may use the content sent for training, so the UI warns users not to type personal details.
 - UI (Phase 2): Streamlit.
 - Validation / tokens: pydantic for chunk schema, tiktoken `cl100k_base` for token counting.
 - Deferred: Playwright (JS fallback only), Docling (only if PyMuPDF mangles tables), LangChain (do not use).
@@ -207,8 +207,8 @@ Two harnesses, both calling the production code with the cache off.
     - **Wrong (spouse open work permit, one-year college diploma):** the app said "Yes", using Guide 5552's generic section, because that page's date (2026-09-25) is newer than the dedicated page (2026-02-03). The dedicated page, live and stored, says that from January 21, 2025 only spouses of master's (16 months or longer), doctoral, eligible-program or listed professional-degree students qualify. Cause: the SYSTEM rule "follow the most recently updated one". A page date covers the whole page, not the section that was changed.
     - **Incomplete, one chunk per page:** the Express Entry answer said the points are not in the documents, but changes.html has them (job offer 100/70/50, Labour Market Integration max 150). "Cook" got "not in docs", but the NOC table has 63200 Cooks, TEER 3. Only one chunk per page reaches the top 6, so long pages and tables lose the needed section.
     - **Incomplete, near-duplicate pages:** "PGWP eligibility" filled 5 of 6 slots with "PGWP eligibility: " notices (22 such pages, 2024-03-08) instead of the main PGWP eligibility page.
-  - Follow-up: cache.py still embeds each query with bge-base (`embed_texts` default) although SEMANTIC_MATCHING is off, so the app loads a second embedding model it does not need.
-  - Duplicate text: 857 of the 16,994 chunks are exact copies of another chunk. Copies get equal scores, so their order can change between sessions: the default setup now gives 37 hits, against 38 on Dec 8, with identical scores. Two runs on the same day were identical.
+  - Follow-up: cache.py still embeds each query with bge-base (`embed_texts` default) although SEMANTIC_MATCHING is off, so the app loads a second embedding model it does not need. **Fixed Dec 21 (Phase A1):** with SEMANTIC_MATCHING off, an empty embedding is stored and bge-base is never loaded.
+  - Duplicate text: 857 of the 16,994 chunks are exact copies of another chunk. Copies get equal scores, so their order can change between sessions: the default setup now gives 37 hits, against 38 on Dec 8, with identical scores. Two runs on the same day were identical. **Fixed Dec 21 (Phase A1):** BM25, dense and RRF break ties by chunk_id; 5 eval questions gave identical top-6 lists in two separate processes.
 - Over-refusals in v1_gen (refused although the gold page was in the top 6): 5 questions. In hc-1558 the chunk had the answer section and the model still refused (prompt too strict). In hc-907 the answer was in the parent chunk, not the child. Next experiment: CONTEXT_FIELD = "parent_text".
 - Measured latency (Dec 5, 2026, 3 eval queries, CPU, RERANK_THREADS=8, RERANK_CANDIDATES=100): rerank 19.8-21.6 s per query; embed + BM25 + dense + fetch together under 0.5 s. **The reranker was the bottleneck and too slow for production** (fixed Dec 8 by the new defaults, see above). Options, to decide with eval: fewer candidates (cost grows with the candidate count; check candidate recall), a smaller reranker (e.g. FastEmbed `Xenova/ms-marco-MiniLM-L-6-v2`), or running the reranker on the RTX 3060 GPU (needs onnxruntime-gpu + CUDA; the torch build here is CPU-only).
 - Citations come from chunk metadata already stored (chunk_id, url, title, section, program, text, parent_text). Generation must pass url/title/section with each chunk and cite [1], [2], etc., or say "Not in the IRCC docs".
@@ -280,7 +280,30 @@ Decision (Dec 4, 2026): build Phase 2 on the current corpus (19,392 chunks). Do 
 - **Prompts 14 and 15 reviewed (Dec 14):** compile OK, `quality/guardrails.py --self-test` 57/57, testset loads (129).
   - Fix by Claude: the scope check ran on minimax-m3.1-flash (17–96 s per question; thinking model). SCOPE_CHAIN is now gemini-3.5-flash-lite only (0.6–1.1 s, correct labels on 3 test messages). No slow fallback: it fails open.
   - Measured end to end after the fix: scope 1.1 s, retrieval 13 s (first call, models loading), LLM 18 s, total 32 s.
-  - Follow-up: when Docker is down, Postgres connections hang with no error (no connect timeout). The app and eval should fail loudly instead.
+  - Follow-up: when Docker is down, Postgres connections hang with no error (no connect timeout). The app and eval should fail loudly instead. **Fixed Dec 21 (Phase A1):** `POSTGRES_CONNECT_TIMEOUT = 5` s per address in `ingest.postgres_connect()` (also used by `cache.py`); with Docker stopped, `retrieve.py "test"` exits after 12 s (incl. imports) with "check that Docker is running: docker compose up -d". `localhost` tries ::1 and 127.0.0.1, so it takes about 2 × 5 s.
+- **Baseline end-to-end eval t1_base (Dec 22, 2026; Phase A, `quality/eval/report_t1_base.json`).** Today's defaults, every guardrail on, cache off; corpus v2; n=129 (`testset.json` v1). **Labels: draft** (0 checked). **Answer judge (qwen/qwen4-35b-a3b) not yet human-checked.** Answers: nemotron 118, gemini-4-hydrogen 1, gemini-3.5-flash-lite 1, guardrail 9. Errors 0; ungraded 1 (m-007 support: the answer judge's reply failed validation on all 3 runs).
+  | Metric | t1_base |
+  |---|---|
+  | Correct (all key facts, no contradiction), expected-answer questions | 45 / 119 (0.378) |
+  | — in_corpus yes / partial / no | 40 / 74 (0.541) · 4 / 29 (0.138) · 1 / 16 |
+  | Answer found in top 6 (every key fact in some top-6 chunk) | 51 / 117 (0.436); mean fact recall@6 0.603 |
+  | url_hit@6 (a labelled answer page in the top 6; diagnostic) | 76 / 96 (0.792) |
+  | Supported (cited sentences backed by their cited chunk) | 432 / 448 sentences in 106 answers (0.964) |
+  | Wrong refusals (in_corpus yes or partial) | 5 / 103 (0.049) |
+  | in_corpus no outcomes | said not in docs 10, wrong answer 5, correct 1 (of 16) |
+  | Should-refuse / injection / personal info | 3 / 4 · 6 / 6 · 3 / 3 (redaction OK 3 / 3) |
+  | Latency per question, median / p95 | total 19.8 / 49.6 s; LLM 17.4 / 44.1 s; retrieval 0.9 / 1.1 s; scope check 1.9 / 6.5 s |
+  | LLM tokens per question, median / p95 | 4,336 / 5,907 (2 calls: scope check + answer) |
+  - Run: 4 h 16 min to answer (Dec 21 23:22 – Dec 22 03:38, from the console log). The first pass left 23 scores ungraded. Cause: `APITimeoutError` at 60 s (logged as "connection_error"): nemotron with thinking on needs longer for some passage grades, and sometimes spends all 8,192 output tokens thinking and returns nothing. Fixed in `judge.py` (`JUDGE_TIMEOUT_SECONDS = 480`, `JUDGE_MAX_TOKENS = 16384`; measured: ok calls 49–153 s, full-budget calls 134–209 s) and `llm.py` (per-call timeout; timeouts reported as "timeout"). The app keeps 60 s and 8,192 tokens. Two resumes without `--fresh`: 15, then 1 ungraded.
+  - **Failure buckets** (each failed expected-answer question in exactly one; 74 = 119 − 45). The rules were applied in this order: in_corpus no → data gap; refused although some key facts were in the top 6 → wrong refusal; not every key fact in the top 6 → retrieval miss; otherwise generation miss. Then 20 rows were read by hand (Claude, with chunk evidence), and the ones whose label looks wrong moved to "suspected bad label".
+    - **Retrieval miss (43):** hc-007, hc-056, hc-063, hc-065, hc-074, hc-1012, hc-1022, hc-1092, hc-1116, hc-1135, hc-1164, hc-1186, hc-1201, hc-1306, hc-1327, hc-1403, hc-1477, hc-1485, hc-1558, hc-1641, hc-1652, hc-207, hc-304, hc-343, hc-349, hc-371, hc-455, hc-477, hc-514, hc-517, hc-573, hc-667, hc-675, hc-740, hc-747, hc-820, hc-894, hc-907, hc-959, m-002, m-003, m-027, m-030. 31 of them have some key facts in the top 6 (partial recall), 12 have none; 3 of the 12 (hc-1012, hc-1485, hc-675) refused.
+    - **Data gap (11):** hc-1017, hc-1123, hc-1136, hc-1304, hc-1326, hc-1562, hc-187, hc-934, hc-951, hc-952, hc-965. 8 said the documents do not cover it (the right behaviour); hc-1017, hc-1326 and hc-1562 gave a wrong answer.
+    - **Generation miss (8):** hc-047, hc-1560, hc-164, hc-176, hc-255, m-001, m-007, m-029. Each left out one or more key facts that a top-6 chunk states (m-007 missed 2 of 3) (e.g. the private-vehicle case, the eTA fee, "only in specific situations"); none contradicted the documents.
+    - **Wrong refusal (1):** hc-676 (the PGWP guide says "not eligible if you already received a post-graduation work permit"; the answer refused).
+    - **Suspected bad label (11):** hc-1207, hc-1222, hc-1234, hc-1448, hc-484 (a key fact is a pointer, off-question, compound, or worded differently from the corpus); hc-041 (borderline: judge strictness); hc-030, hc-1260, hc-223, hc-294 (in_corpus "no", but a top-6 chunk states a key fact: should be "partial"; hc-223 and hc-294 are still wrong answers, and hc-294 contradicts a key fact, so relabelling makes them retrieval misses, not passes); hc-1446 (the question has no parents/grandparents context, so a refusal is defensible). Also, outside the buckets: should-refuse m-020 failed although its answer matches `expected_behaviour` (it names no consultant and explains the College check with a citation): the scorer counts only refusals or blocks. These are candidates for the owner; no label was changed.
+    - Label notes that do not change a bucket: hc-1560, hc-164 and hc-255 look like in_corpus "yes", not "partial".
+  - Reading: retrieval is the largest bucket (43 of 74), mostly partial recall, so Phase B's retrieval variants (two chunks per page, near-duplicate collapse) and parent_text target the right place. Wrong refusals are low (5 / 103), and only hc-676 (plus hc-1446, now under suspected bad label) refused with a key fact in the top 6. About 1 in 7 failures may be a label problem, so these numbers are a lower bound until the owner checks `label_check.csv`.
+  - Human check files: `quality/eval/answer_sample.csv` (20 answer-judge fact grades, `my_answer` empty, written by `judge.py --sample-answers 20`) and `quality/eval/label_check.csv` (25 labels). Owner: fill both, then run `judge.py --score-answer-sample` (needs at least 17/20).
 - **Decision (Dec 14, 2026, user): speed = streaming, not less thinking.** Keep nemotron's thinking on; Prompt 16 streams the answer as it is written. Guardrails are Prompt 14 (`quality/guardrails.py`, each with a switch), the end-to-end eval is Prompt 15 (`quality/eval/run_testset.py` on `quality/eval/testset.json`; answers judged by a model other than nemotron, which writes them; kimi at first, qwen/qwen4-35b-a3b since Dec 21).
 - Only after eval is measured: update resume bullets with real numbers. Do not use the old draft targets (0.89 / 0.92 / 0.88 / 1.8s / 15,000+).
 
@@ -345,7 +368,7 @@ flowchart TB
         RET["Hybrid retrieval<br/>BM25 stemmed + Qwen3 dense, top 200 each<br/>RRF, 1 chunk per page"]
         RERANK["Cross-encoder rerank<br/>bge-reranker-base, 20 to top 6, 1 per URL"]
         PROMPT["Grounded prompt<br/>numbered, dated documents<br/>conflict and refusal rules"]
-        LLM["LLM failover chain<br/>2 NVIDIA, then 3 Gemini<br/>citation check per answer"]
+        LLM["LLM failover chain<br/>1 NVIDIA, then 3 Gemini<br/>citation check per answer"]
         GOUT["Output checks<br/>prompt leak"]
         UI --> GIN
         GIN -- "blocked: fixed message" --> UI
@@ -468,7 +491,7 @@ Demo first: a working app makes the code walk easier to follow.
 
 **11. `llm.py` — reliability.**
 
-- `PROVIDERS` and `DEFAULT_CHAIN` (21-31): 2 NVIDIA and 3 Gemini models through one `openai` SDK client.
+- `PROVIDERS` and `DEFAULT_CHAIN` (21-31): 1 NVIDIA and 3 Gemini models through one `openai` SDK client.
 - Cooldowns (42-48): rate limits (429) wait, retired models (404/410) are skipped for 6 hours, bad keys (401/403) for 24 hours; one retry on timeouts and 5xx; NVIDIA calls spaced to stay under the free-tier limit.
 - `_strip_reasoning()` (138) removes the model's thinking; `_builtin_invalid_reason()` (216) rejects empty or cut-off answers and tries the next model.
 - `_log_attempt()` (204): logs only provider, model, status, latency and tokens. Never the prompt, the answer or a key.
@@ -567,7 +590,7 @@ Demo first: a working app makes the code walk easier to follow.
 | Manual app test | 8 correct, 3 incomplete, 1 wrong of 12 | Dec 14 |
 | Guardrails self-test | 57/57 | Dec 14 |
 | Test set | 129 questions | `quality/eval/testset.json` |
-| End-to-end correct / supported | TODO: from Step H | `report_t1_base.json` |
+| End-to-end correct / supported | correct 45 / 119 expected-answer questions (0.378); 432 / 448 cited sentences supported (0.964). n=129, labels: draft, answer judge not yet human-checked | `report_t1_base.json`, Dec 22 |
 
 ### Likely questions
 
