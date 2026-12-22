@@ -1,5 +1,7 @@
-"""Streamlit UI: a chat with follow-up questions and cited IRCC sources. Chats live in the browser's sessionStorage."""
+"""Streamlit UI: a chat with follow-up questions and cited IRCC sources, streamed as the answer is written.
+Chats live in the browser's sessionStorage."""
 
+import itertools
 import json
 import logging
 import threading
@@ -12,7 +14,8 @@ import streamlit as st
 
 from quality import guardrails
 import retrieve
-from generate import answer
+from generate import answer_stream
+from llm import StreamReset
 
 # Step logs in the terminal: model, timings, counts and guardrail names. Never the question or the answer.
 LOGGERS = ("retrieve", "guardrails", "cache", "ingest", "llm")
@@ -39,6 +42,10 @@ CHATS_HEADER = "Chats"
 SEARCHED_FOR_PREFIX = "Searched for: "
 INVALID_STORAGE_WARNING = "Saved chats in this tab could not be read, so they were cleared."
 MS_PER_SECOND = 1000
+STREAM_CURSOR = " ▌"  # after the text while it streams
+RETRYING_MESSAGE = "_Checking the answer failed; trying again..._"  # after a StreamReset, until new text
+FIRST_TEXT_LABEL = "first text"
+TOTAL_LABEL = "total"
 MARKDOWN_LINK_TEXT_CHARS = "[]"
 REMOVED_PREFIX = "Removed before sending: "  # + kinds only, never the values
 
@@ -252,7 +259,11 @@ def source_line(citation: dict) -> str:
 
 
 def status_caption(result: dict) -> str:
-    parts = [f"{result['timings_ms']['total'] / MS_PER_SECOND:.1f} s"]
+    timings = result["timings_ms"]
+    parts = []
+    if timings["first_text"] is not None:  # None when nothing streamed (blocked question, cache hit)
+        parts.append(f"{FIRST_TEXT_LABEL} {timings['first_text'] / MS_PER_SECOND:.1f} s")
+    parts.append(f"{TOTAL_LABEL} {timings['total'] / MS_PER_SECOND:.1f} s")
     if result["model"]:  # None when a guardrail answered without the LLM
         parts.append(result["model"])
     cache = result["cache"]
@@ -288,6 +299,24 @@ def show_assistant(message: dict, question: str | None) -> None:
             st.subheader("Sources")
             st.markdown("\n".join(f"- {source_line(c)}" for c in message["citations"]))
     st.caption(message["caption"])
+
+
+def show_stream(events, placeholder) -> dict:
+    """Show the streamed text in placeholder and return the final result dict. A StreamReset clears the text
+    (it failed a check; the next model's text may follow). The caller shows result["answer"] in its place."""
+    shown = ""
+    for event in events:
+        if isinstance(event, str):
+            shown += event
+            placeholder.markdown(escape_dollars(shown) + STREAM_CURSOR)
+        elif isinstance(event, StreamReset):
+            shown = ""
+            placeholder.markdown(RETRYING_MESSAGE)
+        elif isinstance(event, dict):
+            return event
+        else:
+            raise TypeError(f"unexpected stream event: {type(event).__name__}")
+    raise ValueError("answer stream ended without a result")  # a bug, not an outage
 
 
 def show_user(message: dict) -> None:
@@ -343,15 +372,25 @@ def ask(question: str) -> None:
     with st.chat_message("user"):
         show_user(user_message)
     with st.chat_message("assistant"):
-        with st.spinner(WORKING_MESSAGE):
-            try:
-                result = answer(question, history=history)
-            except RuntimeError as error:
-                st.error(BUSY_MESSAGE)  # shown, not stored as an answer
-                st.caption(str(error))
-                return
+        placeholder = st.empty()  # the streamed text, then the checked answer in its place
+        events = answer_stream(question, history=history)
+        try:
+            with st.spinner(WORKING_MESSAGE):  # guardrails, rewrite, cache, retrieval, until the first event
+                first = next(events, None)
+            if first is None:
+                raise ValueError("answer stream ended without a result")  # a bug, not an outage
+            result = show_stream(itertools.chain([first], events), placeholder)
+        except RuntimeError as error:
+            placeholder.empty()
+            st.error(BUSY_MESSAGE)  # shown, not stored as an answer
+            st.caption(str(error))
+            return
+        except Exception:
+            placeholder.empty()  # no half-streamed text left above the error
+            raise
         message = assistant_message(result)
-        show_assistant(message, question)
+        with placeholder.container():  # sources only now, from the checked result
+            show_assistant(message, question)
     add_message(chat, message)
 
 
