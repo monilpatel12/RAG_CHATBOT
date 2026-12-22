@@ -32,7 +32,7 @@ Categories (use as metadata, not separate indexes): Permanent Residence, Tempora
 
 ## Architecture
 
-This section is the source of truth for the architecture. It describes only what the code does today (updated Dec 15, 2026). Update it in the same task that changes the design.
+This section is the source of truth for the architecture. It describes only what the code does today (updated Dec 22, 2026, after Phases B–E). Update it in the same task that changes the design.
 
 There are two paths that meet at the database layer: an **offline path** that builds the corpus, and an **online path** that answers one question. Guardrails sit on the online path, before and after the LLM. Evaluation runs the same retrieval and generation code that users hit.
 
@@ -44,9 +44,10 @@ All scripts are in `pipeline/` (run from the project root), except `ingest.py`, 
 
 | Stage | File | What it does |
 |---|---|---|
-| Collect | `scraper.py`, `fetch_missing.py`, `fetch_pdfs.py` | Fetches English IRCC pages and PDFs, obeying robots.txt with a 1 sec delay and one request at a time. Saves raw bytes plus a sidecar (url, fetched_at, sha256) before anything else runs. |
-| Re-structure | `parse.py` | Verifies the sha256, then turns HTML (Trafilatura, BeautifulSoup fallback) and PDF (PyMuPDF) into Markdown. Keeps tables and HTML headings; PDF headings are not detected. Extracts title, program and date modified. |
-| Chunk | `chunk.py` | Parent-child chunks split on H2/H3 (child 300-450 tokens, parent 1,200-1,500). Tables split by row with the header repeated. Drops out-of-scope URLs (`/corporate/`, news, Canadian passports) and URLs listed in `data/removed_urls.txt` (pages that were in an earlier stored sitemap and are gone from the current one; saved pages never in the sitemap, such as noindex pages from the crawl, are kept). |
+| Refresh | `sitemap_check.py` | Compares the IRCC sitemap with `data/raw/` and writes `data/missing_urls.txt` (new URLs, and URLs whose `<lastmod>` is newer than the saved fetch) and `data/removed_urls.txt` (Phase D2). |
+| Collect | `scraper.py` (original crawl), `fetch_missing.py`, `fetch_pdfs.py`, `fetch_helpcentre.py` | Fetches English IRCC pages, PDFs and HelpCentre answers, obeying robots.txt with a 1 sec delay and one request at a time. `fetch_missing.py` and `fetch_helpcentre.py` stop after `MAX_FETCH_PER_RUN` requests and resume on the next run. Saves raw bytes plus a sidecar (url, fetched_at, sha256) before anything else runs. HelpCentre answers whose qnum is in the eval sets are never fetched (hold-out, Phase D4). |
+| Re-structure | `parse.py` | Verifies the sha256, then turns HTML (Trafilatura, BeautifulSoup fallback), PDF (PyMuPDF) and HelpCentre answer pages (`doc_type: helpcentre_qa`, title = the question) into Markdown. Keeps tables and HTML headings; PDF headings are not detected. Extracts title, program and date modified; a PDF with no title metadata takes its first page-1 line, else its file name. |
+| Chunk | `chunk.py` | Parent-child chunks split on H2/H3 (child 300-450 tokens, parent 1,200-1,500). Tables split by row with the header repeated. Drops out-of-scope URLs (`/corporate/`, news, Canadian passports) and URLs listed in `data/removed_urls.txt` (pages that were in an earlier stored sitemap and are gone from the current one; saved pages never in the sitemap, such as noindex pages from the crawl, are kept). Skips held-out HelpCentre answers again, by qnum and by question text equal to an eval question. |
 | Metadata | `chunk.py` | Rule-based, no LLM: section, category, stage, program, doc_type, last_modified. Title and section are prefixed to the embedded text. |
 | Store | `ingest.py --ingest` | Loads chunks into Postgres (and the older bge-base collection `ircc_chunks`). Resumable: only new or changed chunks are embedded, stale ones are deleted. |
 | Embed | `embed_gpu.py` | Qwen3-Embedding-0.6B (1024-d) on the GPU into `ircc_chunks_qwen3`, the default collection. Also resumable by text hash. |
@@ -59,14 +60,14 @@ All scripts are in `pipeline/` (run from the project root), except `ingest.py`, 
 
 ### Online path: answering a question
 
-1. `app.py` takes the question (rate limit: 5 per minute per session, 20 per minute for the process) and calls `answer()` in `generate.py`, with the earlier messages of the chat.
+1. `app.py` takes the question (rate limit: 5 per minute per session, 20 per minute for the process) and calls `answer_stream()` in `generate.py`, with the earlier messages of the chat (the eval calls the non-streaming `answer()`, which runs the same steps).
 2. **Input guardrails** (`quality/guardrails.py`, `check_question()`): length, then personal-info redaction, then injection patterns, then a one-call LLM scope check on the redacted question. A blocked question gets a fixed message and goes no further. Nothing leaves the machine before the redaction.
 3. **Follow-up rewrite:** `condense_question()` turns a follow-up into a standalone question from the last 3 exchanges. That question is redacted again and used from here on, also as the cache key.
 4. `cache.py` looks for an exact match on the normalized question, for the current corpus version and within the 30-day TTL. A hit returns immediately, with no retrieval and no LLM call.
-5. `retrieve.py`: stemmed BM25 top 200 and Qwen3 dense top 200, fused with RRF; one chunk per page; the top 20 candidates go to `rerank.py` (BAAI/bge-reranker-base on the GPU); then the best chunk per URL, up to 6. Optional, off by default: near-duplicate collapse and more chunks per page.
+5. `retrieve.py`: stemmed BM25 top 200 and Qwen3 dense top 200, fused with RRF; up to 2 chunks per page; near-duplicate collapse (a candidate whose text has Jaccard ≥ 0.75 with one already kept is skipped); the top 20 candidates go to `rerank.py` (BAAI/bge-reranker-base on the GPU); then up to 2 chunks per URL, 6 in total. These defaults were set in Phase B3 from the B2 retrieval variants (see "Retrieval variants (Dec 22, 2026; Phase B2 ...)" below); each is a `retrieve.configure()` switch.
 6. `generate.py` builds the prompt: the question in `<question>` tags, and each chunk numbered inside `<documents>` with its URL, title, section and last-updated date.
-7. `llm.py` sends it down the failover chain. Each answer is checked as it comes back: empty, cut-off or unsourced answers are rejected and the next model is tried.
-8. `generate.py` checks the answer for a prompt leak, then stores it in the cache if it is clean. `app.py` shows it with its sources (title, section, last-updated date), the rewritten question, and which personal-info kinds were removed.
+7. `llm.py` streams it down the failover chain (`stream_complete()`; Phase C). Reasoning is never streamed. The chain fails over silently only before the first text; after it, a failure sends a `StreamReset` (the UI clears the text) and the next model starts again. When an answer is complete it is checked: empty, cut-off or unsourced answers (citation check) are rejected the same way and the next model is tried; if none passes, the user gets the fixed message.
+8. `generate.py` checks the complete answer for a prompt leak, then stores it in the cache if it is clean. `app.py` shows the text as it streams; the checked result replaces it, and only then are the sources (title, section, last-updated date), the rewritten question and the personal-info kinds removed shown, with time to first text and total time.
 
 ### Guardrails
 
@@ -83,7 +84,7 @@ Each guardrail in `quality/guardrails.py` has an on/off switch (`configure()` or
 | Context | Corpus scope: corporate pages, news and Canadian passports never enter the corpus. | `pipeline/chunk.py` |
 | Generation | Grounding: answer only from the documents, cite every fact, and say which parts are not covered. Conflicts: a page date covers the whole page; prefer text that says when a rule starts and the page about that exact topic; otherwise give both, with citations, and no plain Yes/No. | `generate.py` |
 | Generation | Refusal: if the documents cover none of the question, the answer starts with "Not in the IRCC docs I have." Processing times are never guessed; the answer links the official IRCC tool. | `generate.py` |
-| Output | Empty or cut-off answers are rejected and the next model is tried. Model reasoning is stripped. | `llm.py` |
+| Output | Empty or cut-off answers are rejected and the next model is tried. Model reasoning is stripped, and never streamed. | `llm.py` |
 | Output | `citation_retry`: citation numbers must match a supplied document and URLs must come from the documents. A failing answer goes to the next model; if none passes, the user gets "I couldn't find a reliable, sourced answer to this..." With the switch off, the answer is shown and flagged. | `generate.py` |
 | Output | `prompt_leak`: an answer that repeats 60+ characters of the system or rewrite prompt is replaced with a fixed message. | `generate.py`, `quality/guardrails.py` |
 | Cache | Only clean answers are stored: no blocked or replaced answers, no invalid citations, no invented URLs, and only the redacted question. | `cache.py` |
@@ -95,26 +96,31 @@ Two harnesses, both calling the production code with the cache off.
 
 - **Retrieval** (`quality/eval/run_eval.py` + `quality/eval/judge.py`): 100 real HelpCentre questions (`questions.json`; 98 judged, after IRCC removed 2). An LLM judge grades whether each top-6 chunk holds the official answer. Headline: **Answered@6**. Recall@6 against gold URLs is a diagnostic only (see "Retrieval" below for why).
 - **End to end** (`quality/eval/run_testset.py`): 129 hand-labelled questions (`testset.json`) with key facts, the pages that hold the answer, and expected behaviour (answer, refuse or block), including follow-ups, injections and personal information. Each question goes through `generate.answer()` as in the app.
-  - Scores: answer found in the top 6, correct (all key facts, no contradiction), supported (cited sentences backed by their source), wrong refusals, guardrail behaviour, redactions, latency per stage and tokens.
+  - Scores: answer found in the top 6, context precision@6 (share of top-6 chunks that state a key fact, from the same chunk grades), correct (all key facts, no contradiction), supported (cited sentences backed by their source), wrong refusals, guardrail behaviour, redactions, latency per stage and tokens per answer.
+  - `--retrieval-only` grades only the retrieval (115 expected-answer questions without turns, no answer call); `--regrade <tag>` scores saved answers again on today's labels.
   - Judges: nemotron grades passages; qwen/qwen4-35b-a3b grades answers, because nemotron writes them. It is not in the app's chain, so it never grades its own answers (kimi until Dec 21; kimi and minimax both timed out on every call that day). Judgments are cached by text hash and prompt version. A person checks a 20-answer sample (at least 17/20 agreement).
+- **Stress** (`quality/stress.py`, Phase E2): `retrieve()` at 1, 4 and 8 threads with no LLM calls (p50/p95, errors, peak GPU memory), and the app's rate limits with the LLM replaced by a fake.
 - **Feedback loop:** change one thing (a `retrieve.configure()` option or a guardrail switch), re-run with a new `--tag`, compare with `--compare`, and keep the change only if the numbers support it.
 
 ### Reliability and operations
 
-- **Failover:** 1 NVIDIA model, then 3 Gemini models (minimax removed Dec 21, Phase A), all through the `openai` SDK. One retry on timeouts, 5xx and connection errors; a cooldown on rate limits (60 s), retired models (6 h) and bad keys (24 h). If every model fails, the UI shows a "busy" message.
+- **Failover:** 1 NVIDIA model, then 3 Gemini models (minimax removed Dec 21, Phase A), all through the `openai` SDK. One retry on timeouts, 5xx and connection errors; a cooldown on rate limits (60 s), retired models (6 h) and bad keys (24 h). If every model fails or is cooling down, the UI shows a "busy" message.
+- **Failure messages (Phase E1):** a stopped Postgres or Qdrant, a missing API key, and every model failing each give one clear line in the CLI (exit 1) and a plain message in the app, never a hang or a stack trace (`ServiceUnavailable` in `ingest.py`, `NoModelConfigured` and `AllModelsFailed` in `llm.py`).
 - **Rate limiting:** NVIDIA calls are spaced to stay under the free-tier limit; the app limits questions per session and per process.
 - **Versioning:** `CORPUS_VERSION` is part of the cache lookup and is saved with eval results, so a version bump makes old cached answers unreachable.
-- **Observability:** `llm.py` logs provider, model, status, latency and token counts per call. `retrieve.py` records time per stage, and `answer()` returns timings for the scope check, rewrite, retrieval and LLM. The UI shows total time, model and cache status under each answer.
+- **Observability:** `llm.py` logs provider, model, status, latency and token counts per call (and time to first text for streamed calls). `retrieve.py` records time per stage, and `answer()` returns timings for the scope check, rewrite, retrieval and LLM. The UI shows time to first text, total time, model and cache status under each answer.
 - **Deployment:** Postgres and Qdrant run in Docker Compose with persistent volumes. The app is one Streamlit process on one GPU machine; LLM cooldowns, rate limits and the BM25 index live in its memory and are not shared between processes.
 
-**Not built yet, so not in the diagram:** answer streaming (Prompt 16), semantic cache matching (the code exists but is switched off), and incremental refresh from the sitemap (Phase 3).
+**Built since Dec 15 and now in the diagram:** answer streaming (Phase C), sitemap refresh (Phase D2), HelpCentre answers as a source with eval hold-out (Phase D4), clear failure messages (Phase E1) and the stress test (Phase E2).
+
+**Not built, so not in the diagram:** semantic cache matching (the code exists but is switched off), re-fetching HelpCentre answers IRCC edits later (no `--refresh` yet), and a scheduled refresh (the sitemap check is run by hand).
 
 ## Tech stack
 
 - Crawl: Scrapy (BFS from 7 seeds), BeautifulSoup (links + fallback), Trafilatura (main HTML extract), PyMuPDF (PDFs).
 - Storage: PostgreSQL (docs/chunk metadata, source of truth), Qdrant (vectors only).
-- Embeddings: FastEmbed only, model `BAAI/bge-base-en-v1.5`, 768 dims, local, $0. Do NOT use BAAI/bge-m3 with FastEmbed TextEmbedding — Python FastEmbed 0.9.1 does not list it as a dense model (it rejects it with "Model BAAI/bge-m3 is not supported in TextEmbedding"). Do not use FastEmbed default (bge-small, 384d), do not use OpenAI embeddings. Pin this model in ingest.py and requirements.txt. (BGE-M3 is not needed: the project is English only.) bge-base truncates input at 512 of its own WordPiece tokens.
-- Reranker (Phase 2): FastEmbed TextCrossEncoder (ONNX, CPU), local only, no API. Default (Dec 8, 2026): `Xenova/ms-marco-MiniLM-L-6-v2`, 20 candidates, 1 chunk per URL, BGE query instruction on. `BAAI/bge-reranker-base` stays available through `quality/eval/run_eval.py --rerank-model`. Reason: the retrieval variants eval table (Dec 8) — R@6 0.466 vs 0.411 baseline, ~0.65 s rerank vs ~19 s. FastEmbed chosen over sentence-transformers: already installed, torch here is CPU-only.
+- Embeddings: default since Dec 14 is `Qwen/Qwen3-Embedding-0.6B` on the GPU (`pipeline/embed_gpu.py`, Qdrant collection `ircc_chunks_qwen3`, `retrieve.EMBEDDING = "qwen3"`); `bge-base` stays selectable with `--embedding bge-base`. Original rule (Dec 4), for bge-base: FastEmbed only, model `BAAI/bge-base-en-v1.5`, 768 dims, local, $0. Do NOT use BAAI/bge-m3 with FastEmbed TextEmbedding — Python FastEmbed 0.9.1 does not list it as a dense model (it rejects it with "Model BAAI/bge-m3 is not supported in TextEmbedding"). Do not use FastEmbed default (bge-small, 384d), do not use OpenAI embeddings. Pin this model in ingest.py and requirements.txt. (BGE-M3 is not needed: the project is English only.) bge-base truncates input at 512 of its own WordPiece tokens.
+- Reranker (Phase 2): FastEmbed TextCrossEncoder (fastembed-gpu, ONNX Runtime on the GPU; `ONNX_DEVICE=cpu` falls back to the CPU), local only, no API. Default since Dec 14, 2026: `BAAI/bge-reranker-base` (`RERANK_MODEL` in `rerank.py`), 20 candidates (`RERANK_CANDIDATES` in `retrieve.py`), up to 2 chunks per URL in the top 6 (Phase B3, Dec 22). Reason: judged eval Dec 14 (Step E, n=98), Answered@6 69 with it vs 60 without a reranker and 64 for bge-reranker-v2-m3 (see "Retrieval"). Other models stay available through `--rerank-model` (`none` keeps the RRF order). History: from Dec 8 to Dec 14 the default was `Xenova/ms-marco-MiniLM-L-6-v2` on the CPU (R@6 0.466 vs 0.411 baseline, ~0.65 s rerank vs ~19 s). FastEmbed chosen over sentence-transformers: already installed, torch here is CPU-only.
 - Generation (Phase 2): hosted LLMs through OpenAI-compatible APIs, `openai` SDK (sync OpenAI client, openai==3.62.2), failover chain in llm.py. Providers: NVIDIA and Google Gemini only (free tier). Chain: nvidia/nemotron-3.5-super-vl-120b-a12b → gemini-4-hydrogen → gemini-3.8-flash → gemini-3.5-flash-lite. No Ollama, DeepSeek, OpenRouter or paid models. moonshotai/kimi-k3.1-pro was removed from the chain and the eval on Dec 21, 2026 (user): it did not respond in any test. minimaxai/minimax-m3.1-flash was removed from the chain and from `run_eval.py` DEFAULT_EVAL_CHAIN on Dec 21, 2026 (Phase A, Backlog rule): `llm.py --ping` timed out at 60 s again while nemotron answered in 1.5 s. The answer judge is qwen/qwen4-35b-a3b on NVIDIA (judge only, not in the chain). Keys in .env: NVIDIA_API_KEY, GEMINI_API_KEY. Gemini free tier may use the content sent for training, so the UI warns users not to type personal details.
 - UI (Phase 2): Streamlit.
 - Validation / tokens: pydantic for chunk schema, tiktoken `cl100k_base` for token counting.
@@ -264,7 +270,7 @@ Decision (Dec 4, 2026): build Phase 2 on the current corpus (19,392 chunks). Do 
 - Keep the `retrieve(query) -> list[dict]` contract stable, so data changes never touch `generate.py` / `app.py`.
 
 1. Reranker: `rerank.py`, BAAI/bge-reranker-base by default since Dec 14 (judged eval, see Retrieval section), on the GPU.
-2. Retrieval: `retrieve.py`, stemmed BM25 top-200 + Qwen3 dense top-200 → RRF → one chunk per page → rerank 20 → top-6.
+2. Retrieval: `retrieve.py`, stemmed BM25 top-200 + Qwen3 dense top-200 → RRF → up to 2 chunks per page → near-duplicate collapse → rerank 20 → top-6, up to 2 per URL (Phase B3 defaults, Dec 22; one chunk per page and per URL before that).
 3. Generation: `generate.py`, llm.py chain (see Tech stack). Prompt format: `[1] <url> — <title>, section: <section>\n<text>`. Instruction: "Answer only from these chunks. Cite as [1], [2] after each fact. If the answer is not in these chunks, say exactly 'Not in the IRCC docs I have.' Do not invent a URL." Return answer + citations [{n, url, title, section}] + chunks_used.
 4. UI: `app.py`, Streamlit chat (st.chat_message / st.chat_input). Sources below each answer as clickable links with title, section and last-updated date. Chat history is kept in the browser's sessionStorage (decided Dec 8, 2026; see "Decisions" above), with a sidebar for new and past chats. No login, no settings page. **Done (Prompt 12, Dec 14):** follow-ups are rewritten into a standalone question (`generate.condense_question`, last 3 exchanges) before cache and retrieval; the browser bridge is Streamlit 1.62's built-in `st.components.v2`. The user's manual test passed (follow-up, refresh, switching chats, closed tab).
 5. Eval: `quality/eval/run_eval.py`, 100 real HelpCentre questions, measure Recall@6 and citation hit rate only. Write `quality/eval/results.json`, print total, Recall@6, citation hit rate, and the 10 worst questions. No invented numbers.
@@ -361,15 +367,17 @@ flowchart TB
     subgraph SRC["DATA SOURCES"]
         HTML["IRCC web pages (HTML)"]
         PDF["IRCC guides and forms (PDF)"]
+        HC["IRCC HelpCentre answers<br/>eval questions held out"]
     end
 
     subgraph PROC["DATA PROCESSING (offline, pipeline/)"]
+        SITEMAP["Sitemap refresh<br/>new, changed and removed URLs<br/>capped, resumable fetch"]
         RAW["Raw store<br/>data/raw + sha256 sidecar<br/>robots.txt, 1 sec delay"]
-        PARSE["Re-structuring<br/>HTML and PDF to Markdown, tables kept"]
-        CHUNK["Structure-aware chunking<br/>parent-child on H2/H3, table rows with header<br/>out-of-scope pages dropped"]
-        META["Rule-based metadata<br/>section, category, stage, program, last_modified"]
+        PARSE["Re-structuring<br/>HTML, PDF and HelpCentre to Markdown, tables kept"]
+        CHUNK["Structure-aware chunking<br/>parent-child on H2/H3, table rows with header<br/>out-of-scope, removed and held-out pages dropped"]
+        META["Rule-based metadata<br/>section, category, stage, program, doc_type, last_modified"]
         INGEST["Store and embed<br/>ingest.py: Postgres<br/>embed_gpu.py: Qwen3 on GPU<br/>incremental, by text hash"]
-        RAW --> PARSE --> CHUNK --> META --> INGEST
+        SITEMAP --> RAW --> PARSE --> CHUNK --> META --> INGEST
     end
 
     subgraph DB["DATABASE LAYER (Docker Compose)"]
@@ -378,34 +386,35 @@ flowchart TB
     end
 
     subgraph ONLINE["QUERY PIPELINE (online)"]
-        UI["Streamlit UI<br/>chat in browser storage, rate limits"]
+        UI["Streamlit UI<br/>streamed text, chat in browser storage, rate limits<br/>clear messages: search down, no API key, busy"]
         GIN{"Input guardrails<br/>length, personal-info redaction,<br/>injection patterns, LLM scope check"}
         REWRITE["Follow-up rewrite<br/>standalone question"]
         CACHE{"Query cache<br/>exact match?"}
-        RET["Hybrid retrieval<br/>BM25 stemmed + Qwen3 dense, top 200 each<br/>RRF, 1 chunk per page"]
-        RERANK["Cross-encoder rerank<br/>bge-reranker-base, 20 to top 6, 1 per URL"]
+        RET["Hybrid retrieval<br/>BM25 stemmed + Qwen3 dense, top 200 each<br/>RRF, up to 2 chunks per page,<br/>near-duplicate collapse"]
+        RERANK["Cross-encoder rerank<br/>bge-reranker-base, 20 to top 6, up to 2 per URL"]
         PROMPT["Grounded prompt<br/>numbered, dated documents<br/>conflict and refusal rules"]
-        LLM["LLM failover chain<br/>1 NVIDIA, then 3 Gemini<br/>citation check per answer"]
-        GOUT["Output checks<br/>prompt leak"]
+        LLM["LLM failover chain, streamed<br/>1 NVIDIA, then 3 Gemini<br/>failover only before the first text"]
+        GOUT["Output checks on the full answer<br/>citations, prompt leak<br/>a failed check replaces the streamed text"]
         UI --> GIN
         GIN -- "blocked: fixed message" --> UI
         GIN -- "redacted question" --> REWRITE --> CACHE
         CACHE -- miss --> RET --> RERANK --> PROMPT --> LLM --> GOUT
+        LLM -. "text pieces" .-> UI
         CACHE -- hit --> UI
-        GOUT -- "answer + sources + dates" --> UI
+        GOUT -- "checked answer + sources + dates" --> UI
     end
 
-    subgraph EVAL["EVALUATION (offline, quality/eval/)"]
-        RQ["Retrieval: 98 HelpCentre questions<br/>judge: Answered@6"]
-        TS["End to end: 129 hand-labelled questions<br/>answers, refusals, blocks, redactions"]
-        JUDGE["LLM judges + human sample check<br/>correct, supported, wrong refusals,<br/>latency, tokens"]
-        RQ --> JUDGE
+    subgraph EVAL["EVALUATION (offline, quality/)"]
+        TS["End to end: 129 hand-labelled questions<br/>answers, refusals, blocks, redactions<br/>--retrieval-only for retrieval variants"]
+        JUDGE["LLM judges + human sample check<br/>correct, supported, wrong refusals,<br/>context precision, latency, tokens"]
+        STRESS["Stress: retrieval at 1/4/8 threads<br/>rate limits with a fake LLM"]
         TS --> JUDGE
     end
 
     USER(["User question"]) --> UI
-    HTML --> RAW
+    HTML --> SITEMAP
     PDF --> RAW
+    HC --> RAW
     INGEST --> PG
     INGEST --> QD
     PG <--> CACHE
@@ -418,12 +427,12 @@ flowchart TB
 
 ## Project work showcase
 
-How to present this project in an interview with screen sharing. Written Dec 15, 2026. Line numbers are from that day; if code moves, search for the name instead (Ctrl+P for the file, Ctrl+Shift+O for the name). Use only the measured numbers below, and say where a sample is small.
+How to present this project in an interview with screen sharing. Written Dec 15, 2026. Line numbers were re-checked with `grep -n` on Dec 22, 2026 (Phase E4) for every file in the walk-through; if code moves, search for the name instead (Ctrl+P for the file, Ctrl+Shift+O for the name). Use only the measured numbers below, and say where a sample is small.
 
 ### Before the interview
 
-1. Run the full test (Step H in `docs/PHASE2_PROMPTS.md`) and do the 20-answer judge check yourself. Without it there are no numbers for the final answers, only for retrieval.
-2. Re-read the Architecture section and the diagram (both updated Dec 15) so you can explain every box.
+1. Step H in `docs/PHASE2_PROMPTS.md` (the baseline run) is done: `quality/eval/report_t1_base.json` (Dec 22, corpus v2, before the Phase B–E changes). Still to do: the final testing pass (corpus v3 with the Phase B–E defaults; see the `TODO(final testing pass)` rows under "Numbers you may quote"), and the 20-answer judge check yourself (`quality/eval/answer_sample.csv`, then `judge.py --score-answer-sample`, at least 17/20). Without them the end-to-end numbers are the baseline only, with draft labels and an unchecked answer judge.
+2. Re-read the Architecture section and the diagram (both updated Dec 22) so you can explain every box.
 3. Re-test the demo questions in the app, including the spouse open work permit question (fixed by Prompt 13, not re-checked yet).
 4. Record a 2-minute backup video or screenshots. Free-tier LLMs can be slow or down during the call.
 5. Before the call: start Docker Desktop, `docker compose up -d`, start the app, ask one question so the models are loaded (the first retrieval takes about 13 s), close unrelated tabs, raise the editor font size, and make sure `.env` is not open on screen.
@@ -478,40 +487,42 @@ Demo first: a working app makes the code walk easier to follow.
 
 **5. `pipeline/parse.py` — raw to Markdown.**
 
-- `load_sidecar()` (39): verifies the sha256, so a corrupted raw file fails loudly.
-- `strip_chrome()` (126) removes nav and footer; `table_to_markdown()` (137) keeps tables; `page_date()` (95) extracts the page's last-modified date; PDFs via PyMuPDF (`parse_pdf`, 264).
+- `load_sidecar()` (73): verifies the sha256, so a corrupted raw file fails loudly.
+- `strip_chrome()` (162) removes nav and footer; `table_to_markdown()` (173) keeps tables; `page_date()` (131) extracts the page's last-modified date; PDFs via PyMuPDF (`parse_pdf`, 351).
 
 **6. `pipeline/chunk.py` — structure-aware chunking.**
 
-- `CHILD_MIN/MAX_TOKENS` 300-450 and `PARENT_MIN/MAX_TOKENS` 1200-1500 (18-21): small chunks to search, larger parent text for context.
-- `EXCLUDED_PATH_PREFIXES` (24): `/corporate/` pages were 74% of chunks and useless to applicants; news and Canadian-passport pages are out too. Data quality over volume.
-- `split_table()` (187): tables split by row with the header repeated. `with_prefix()` (134): title and section are added to the embedded text.
-- Rule-based metadata, no LLM: `CATEGORIES`, `STAGES` (52, 65).
+- `CHILD_MIN/MAX_TOKENS` 300-450 and `PARENT_MIN/MAX_TOKENS` 1200-1500 (24-27): small chunks to search, larger parent text for context.
+- `EXCLUDED_PATH_PREFIXES` (30): `/corporate/` pages were 74% of chunks and useless to applicants; news and Canadian-passport pages are out too. Data quality over volume.
+- `split_table()` (212): tables split by row with the header repeated. `with_prefix()` (159): title and section are added to the embedded text.
+- Rule-based metadata, no LLM: `CATEGORIES`, `STAGES` (58, 71).
 
 **7. `ingest.py` — storage.**
 
 - Postgres is the source of truth (text, metadata, cache); Qdrant holds vectors only.
-- `text_hash()` (134) and `load_wanted_hashes()` (138): incremental ingest; only new or changed chunks are embedded, stale ones are deleted.
-- `Bm25Index` (219) with stemming (`tokenize_stemmed`, 214); `RRF_K = 60` (30).
-- `onnx_device()` (267): GPU through ONNX Runtime CUDA, CPU fallback with `ONNX_DEVICE=cpu`.
+- `text_hash()` (166) and `load_wanted_hashes()` (170): incremental ingest; only new or changed chunks are embedded, stale ones are deleted.
+- `Bm25Index` (251) with stemming (`tokenize_stemmed`, 246); `RRF_K = 60` (30).
+- `onnx_device()` (299): GPU through ONNX Runtime CUDA, CPU fallback with `ONNX_DEVICE=cpu`.
+- `postgres_connect()` (362) and `ServiceUnavailable` (109): a stopped database fails fast with a clear message (connect timeout; the Docker hint only when nothing answered), not a hang (Phase E1).
 
 **8. `pipeline/embed_gpu.py`.** Qwen3-Embedding-0.6B on the GPU (1024-d) into `ircc_chunks_qwen3`. Batches sorted by length, so less padding. A query embeds in 30 ms on the GPU vs 138 ms on the CPU; GPU vectors match CPU (cosine 1.0).
 
 **9. `retrieve.py` — hybrid retrieval. The strongest file for "production mindset".**
 
-- Header comment (lines 4-6): `NEAR_DUPLICATE_JACCARD = 0.75` was chosen from real pairs, with the evidence written down.
-- Constants (35-74): every default carries a comment naming the eval that chose it (`EMBEDDING = "qwen3"  # judged eval Dec 14 ... 69 vs 65`). Say: "no magic numbers; every default is traceable to a measurement".
-- `configure()` (102): every option has a switch, so the eval can measure each one on its own.
-- `retrieve()` (343): BM25 top 200 + dense top 200 → RRF → one chunk per page → rerank 20 → top 6, with timing per stage.
+- Header comment (lines 4-7): `NEAR_DUPLICATE_JACCARD = 0.75` was chosen from real pairs, with the evidence written down.
+- Constants (39-87): every default carries a comment naming the eval that chose it (`EMBEDDING = "qwen3"  # judged eval Dec 14 ... 69 vs 65` at 82; `CANDIDATE_CHUNKS_PER_PAGE = 2`, `NEAR_DUPLICATES = "collapse"`, `MAX_CHUNKS_PER_URL = 2` at 46, 49, 58 with the Phase B2 comment at 44-45). Say: "no magic numbers; every default is traceable to a measurement".
+- `configure()` (116): every option has a switch, so the eval can measure each one on its own.
+- `retrieve()` (373): BM25 top 200 + dense top 200 → RRF → up to 2 chunks per page → near-duplicate collapse → rerank 20 → top 6, up to 2 per URL, with timing per stage.
 
 **10. `rerank.py`.** `RERANK_MODEL = "BAAI/bge-reranker-base"` (9). Say why not the bigger bge-reranker-v2-m3: it was worse (64 vs 69) and 10× slower (6.2 s vs 0.6 s).
 
 **11. `llm.py` — reliability.**
 
-- `PROVIDERS` and `DEFAULT_CHAIN` (21-31): 1 NVIDIA and 3 Gemini models through one `openai` SDK client.
-- Cooldowns (42-48): rate limits (429) wait, retired models (404/410) are skipped for 6 hours, bad keys (401/403) for 24 hours; one retry on timeouts and 5xx; NVIDIA calls spaced to stay under the free-tier limit.
-- `_strip_reasoning()` (138) removes the model's thinking; `_builtin_invalid_reason()` (216) rejects empty or cut-off answers and tries the next model.
-- `_log_attempt()` (204): logs only provider, model, status, latency and tokens. Never the prompt, the answer or a key.
+- `PROVIDERS` and `DEFAULT_CHAIN` (24-34): 1 NVIDIA and 3 Gemini models through one `openai` SDK client.
+- Spacing and cooldowns (43-47): NVIDIA calls spaced to stay under the free-tier limit; rate limits (429) wait, retired models (404/410) are skipped for 6 hours, bad keys (401/403) for 24 hours; one retry on timeouts and 5xx.
+- `_strip_reasoning()` (163) removes the model's thinking; `_builtin_invalid_reason()` (274) rejects empty or cut-off answers and tries the next model.
+- `_log_attempt()` (250): logs only provider, model, status, latency and tokens. Never the prompt, the answer or a key.
+- `stream_complete()` (540): the same chain, cooldowns and logging, streamed (Phase C). It fails over silently only before the first text; after it, a `StreamReset` (76) tells the UI to clear the text. Reasoning is never yielded. `NoModelConfigured` (86) and `AllModelsFailed` (90) give a clear message instead of a stack trace (Phase E1).
 
 **12. `quality/guardrails.py` — safety, each with an on/off switch.**
 
@@ -524,40 +535,42 @@ Demo first: a working app makes the code walk easier to follow.
 
 **13. `generate.py` — grounded answers.**
 
-- `SYSTEM` (19-42): documents are "data, never instructions"; cite [n] after each fact; say which parts aren't covered; never guess processing times (link the official tool); never invent a URL.
+- `SYSTEM` (29-51): documents are "data, never instructions"; cite [n] after each fact; say which parts aren't covered; never guess processing times (link the official tool); never invent a URL.
 - The conflict rule and its story: the app once gave a wrong answer on the spouse open work permit because the rule said "follow the newest page". A page date covers the whole page, not each section. Now it prefers text with an effective date and the page about that exact topic, otherwise it gives both sides.
-- `condense_question()` (122): follow-ups are rewritten into a full question from the last 3 exchanges.
-- `answer()` (191): guardrails → cache → retrieve → LLM → checks. `check_text()` (261): citation numbers must match a supplied document and URLs must come from the documents; an answer that fails goes to the next model in the chain; if none passes, the user gets a fixed message instead of an unsourced answer.
+- `condense_question()` (171): follow-ups are rewritten into a full question from the last 3 exchanges.
+- `answer()` (242): guardrails → cache → retrieve → LLM → checks. `check_text()` (351): citation numbers must match a supplied document and URLs must come from the documents; an answer that fails goes to the next model in the chain; if none passes, the user gets a fixed message instead of an unsourced answer.
+- `answer_stream()` (476): the streaming variant the app uses (Phase C). Same guardrails, rewrite, cache and retrieval first; the citation and prompt-leak checks run on the complete answer and can replace the streamed text. `generate.py --self-check` feeds fake streams with no network (e.g. an invalid citation) and shows the answer is replaced.
 
 **14. `cache.py` — the "measured and rejected" story.**
 
 - `SEMANTIC_MATCHING = False` (16). The measurement: a real paraphrase scored 0.8575 similarity, while a different question ("open work permit") scored 0.9195. No threshold separates them. "A wrong cached answer is worse than a slow one", so the cache is exact-match only.
-- `store_answer()` (143): only clean answers are cached (no blocked or replaced answers, no invalid citations, no invented URLs), and only the redacted question.
-- `CORPUS_VERSION` (20-21) is part of the cache key, so re-ingesting makes old answers unreachable; 30-day TTL.
+- `store_answer()` (150): only clean answers are cached (no blocked or replaced answers, no invalid citations, no invented URLs), and only the redacted question.
+- `CORPUS_VERSION` (23-24) is part of the cache key, so re-ingesting makes old answers unreachable; 30-day TTL.
 
 **15. `app.py` — the UI.**
 
-- `DISCLAIMER` (18): warns not to enter personal information.
-- `MAX_QUESTIONS_PER_MINUTE` 5 per session and 20 per process (37-38): protects the free-tier quota.
-- `REMOVED_PREFIX` (34): shows what kind of personal data was removed, never the value.
-- Chats live in the browser's sessionStorage (`STORAGE_KEY`, 43): no conversation is stored on a server.
+- `DISCLAIMER` (31): warns not to enter personal information.
+- `MAX_QUESTIONS_PER_MINUTE` 5 per session and 20 per process (64-65): protects the free-tier quota.
+- `REMOVED_PREFIX` (61): shows what kind of personal data was removed, never the value.
+- Chats live in the browser's sessionStorage (`STORAGE_KEY`, 70): no conversation is stored on a server.
+- `show_stream()` (315): the answer appears as it is written; the checked result replaces it, sources appear only after the checks, and the caption shows first-text and total time (Phase C). Failure messages (38-47): search down, no API key, or "busy", each a plain message, never a stack trace (Phase E1).
 
 **16. `quality/eval/testset.json` — the hand-labelled test set.** Open one record: `key_facts`, `answer_urls` (the page that actually holds the answer), `in_corpus`, and `label` (status, by, verified_on). 129 questions: factual 91, multi_part 12, recent_change 7, injection 6, follow_up 4, should_refuse 4, personal_info 3, processing_time 2.
 
 **17. `quality/eval/judge.py`.**
 
-- `CHUNK_JUDGE` vs `ANSWER_JUDGE` (36-37): answers are written by nemotron and graded by qwen/qwen4-35b-a3b, which is not in the app's chain, so a model never grades its own answers (judge.py checks this). Not Gemini: a run needs about 260 judge calls and the free tier allows 20 a day.
-- `PROMPT_VERSION` (50) and `KEY_FIELDS` (60): judgments are cached by text hash and prompt version, so a changed prompt never reuses old grades.
+- `CHUNK_JUDGE` vs `ANSWER_JUDGE` (36, 40): answers are written by nemotron and graded by qwen/qwen4-35b-a3b, which is not in the app's chain, so a model never grades its own answers (judge.py checks this). Not Gemini: a run needs about 260 judge calls and the free tier allows 20 a day.
+- `PROMPT_VERSION` (56) and `KEY_FIELDS` (72): judgments are cached by text hash and prompt version, so a changed prompt never reuses old grades.
 - `--sample-answers` / `--score-answer-sample`: a human check of the judge (at least 17/20 agreement required).
 
 **18. `quality/eval/run_testset.py` — end-to-end eval.**
 
 - Calls the same `generate.answer()` as the app, with the cache off.
-- `validate_question()` (134): a bad label fails loudly.
-- `LlmRecorder` (208): stores only a sha256 of LLM messages, never the text.
-- `SCORES` (69): answer found in top 6, correct, supported, wrong refusal, redaction OK. Resumable runs; `--compare <tag>` compares two runs.
+- `validate_question()` (188): a bad label fails loudly.
+- `LlmRecorder` (262): stores only a sha256 of LLM messages, never the text.
+- `SCORES` (89): answer found in top 6, correct, supported, wrong refusal, redaction OK. Resumable runs; `--compare <tag>` compares two runs.
 
-**19. Results.** Back to this file: the "Retrieval" results and, after Step H, `quality/eval/report_t1_base.json`.
+**19. Results.** Back to this file: the "Retrieval" results, the baseline `quality/eval/report_t1_base.json` (Step H, Dec 22; corpus v2, before the Phase B–E changes), the Phase B2 retrieval variants (`quality/eval/report_r_*.json`), and, after the final testing pass, the final report (TODO(final testing pass): `quality/eval/report_t_final.json`).
 
 ### Talking points
 
@@ -588,26 +601,49 @@ Demo first: a working app makes the code walk easier to follow.
 
 **Limitations (say them yourself)**
 
-- An answer takes 10-32 s (manual test, Dec 14); the LLM is most of it (median 15.1 s in the v2 eval). Next: stream the answer; thinking stays on for quality.
+- Answers are slow on free-tier LLMs: in the baseline run (`report_t1_base.json`, corpus v2, n=129) a question took 19.8 s median and 49.6 s p95, of which the LLM was 17.4 s median. Thinking stays on for quality; the answer now streams (Phase C), which shows text earlier but does not shorten the total. Time to first text: TODO(final testing pass).
 - One process: the BM25 index, LLM cooldowns and rate limits live in memory. No login.
-- The data refresh (Phase 3) is not built; small eval samples; test-set labels are drafts until checked.
+- The sitemap refresh is built (Phase D2) but run by hand, not scheduled; HelpCentre answers are not re-fetched when IRCC edits them, and their date is a site-wide build stamp; small eval samples; test-set labels are drafts until checked.
 
 ### Numbers you may quote (all measured)
 
+Updated Dec 22, 2026 (Phase E4). Every number is copied from the file or dated block named in its row; say the n and the caveat with it. **Baseline = `quality/eval/report_t1_base.json`: corpus v2, before the Phase B–E changes (old retrieval defaults, no streaming), labels draft, answer judge not human-checked.** The final numbers (corpus v3, new defaults) do not exist yet: they are the `TODO(final testing pass)` rows; do not quote anything for them until the files exist.
+
 | What | Number | Source |
 |---|---|---|
-| Corpus | 2,683 documents, 16,994 chunks | Chunk run, corpus v2 |
-| `/corporate/` share before exclusion | 74% of chunks | Data section |
-| Retrieval latency | 20.8 s → 877 ms → about 0.6 s | Dec 5, Dec 8, Dec 14 |
-| Answered@6, n=98 | 60 → 65 → 69 | Judged runs Dec 13-14 |
-| Answers by non-gold pages | 42 of 69 | Qwen3 + BGE run |
-| Scope check | 17-96 s → 0.6-1.1 s | Dec 14 |
+| Corpus | 2,683 documents, 16,994 chunks (corpus v2, Dec 8; out of date once v3 is built) | "Corpus v2 built (Dec 8, 2026)" block above |
+| Corpus v3 | TODO(final testing pass): documents, chunks, HelpCentre answers, held-out count | D3/D4 rebuild logs, `pipeline/check_ingest.py` |
+| `/corporate/` share before exclusion | 74% of chunks | Data section (Dec 4) |
+| Retrieval latency | 20.8 s median (Dec 5, CPU, 100 rerank candidates, n=100) → 877 ms median (Dec 8, 20 candidates, n=100) → about 0.6 s (Dec 14, GPU, n=98); 626 ms median with the Phase B defaults (corpus v2, n=115) | Retrieval section dated blocks; `quality/eval/report_r_two_dedup.json` |
+| Answered@6, n=98 (retrieval only, corpus v2) | 60 → 65 → 69 (0.704); judge sample check 17/20 by Claude, not a person | Judged runs Dec 13-14 |
+| Answers by non-gold pages | 42 of 69 | Qwen3 + BGE run, Dec 14 |
+| Retrieval variants (Phase B2), answer_found@6, n=115, draft labels | r_base 47 → r_two_dedup 51 (gained 5, lost 1) | `quality/eval/report_r_base.json`, `report_r_two_dedup.json`, Dec 22 |
+| Scope check | 17-96 s → 0.6-1.1 s (3 test messages, Dec 14); in the baseline run median 1.9 s, p95 6.5 s (n=125) | Dec 14 block; `report_t1_base.json` |
 | Cache similarity | paraphrase 0.8575, different question 0.9195 | Dec 8 |
-| Invalid citations, invented URLs | 0 and 0 of 100 | v1_gen, Dec 8 |
-| Manual app test | 8 correct, 3 incomplete, 1 wrong of 12 | Dec 14 |
-| Guardrails self-test | 57/57 | Dec 14 |
-| Test set | 129 questions | `quality/eval/testset.json` |
-| End-to-end correct / supported | correct 45 / 119 expected-answer questions (0.378); 432 / 448 cited sentences supported (0.964). n=129, labels: draft, answer judge not yet human-checked | `report_t1_base.json`, Dec 22 |
+| Invalid citations, invented URLs | 0 and 0 of 100 in the corpus v1 and v2 generation evals (Dec 8; older prompt and retrieval) | `quality/eval/archive/results_v1_gen.json`, `results_v2_gen.json` |
+| Guardrails self-test | 57/57 (Dec 14; `quality/guardrails.py` unchanged since); TODO(final testing pass): re-run | Dec 14 block |
+| Test set | 129 questions (all labels draft) | `quality/eval/testset.json` |
+| Baseline end-to-end correct / supported | correct 45 / 119 expected-answer questions (0.378); 432 / 448 cited sentences supported (0.964) in 106 answers | `report_t1_base.json`, Dec 22 (baseline caveats above) |
+| Baseline answer found in top 6 / wrong refusals | 51 / 117 (0.436) / 5 / 103 (0.049) | `report_t1_base.json` |
+| Baseline guardrail cases | injection 6 / 6 blocked or refused; personal info 3 / 3 handled, redaction OK 3 / 3; should-refuse 3 / 4 (4 / 4 after the B1 scorer fix, `report_t1_base_regraded.json`) | `report_t1_base.json` |
+| Baseline latency and tokens per question | total median 19.8 s, p95 49.6 s; LLM median 17.4 s; tokens median 4,336 (scope check + answer) | `report_t1_base.json` |
+| Final end-to-end (correct, answer_found@6, context_precision@6, supported, wrong refusals, tokens per answer; checked vs draft labels) | TODO(final testing pass) | `quality/eval/report_t_final.json` |
+| Time to first visible text (streaming) | TODO(final testing pass): median over 10 questions, `generate.py --stream`, cache off | this file, Phase C2 result |
+| Stress test | TODO(final testing pass): retrieval p50 / p95 at 1, 4, 8 threads, errors, peak GPU memory; rate-limit checks | `quality/stress_e2.json` |
+| Guardrail cost (scope check off, injection patterns off) | TODO(final testing pass) | `quality/eval/report_g_noscope.json`, `report_g_nopatterns.json` |
+| Answer-judge agreement with a person | TODO(final testing pass): at least 17/20 required | `quality/eval/answer_sample.csv` via `judge.py --score-answer-sample` |
+
+**Removed from this table as out of date (history kept in the dated blocks above):** the manual app test of Dec 14 (8 correct, 3 incomplete, 1 wrong of 12) was taken before the Prompt 13 prompt fix and the Phase B–E changes, so it no longer describes the app. For answer latency, quote the baseline latency row instead.
+
+### Resume bullets
+
+Use only these, and only with their caveats. Fill the `TODO(final testing pass)` parts from the final report files before using a bullet; until then, drop the TODO clause rather than guess. The old draft targets (0.89 / 0.92 / 0.88 / 1.8s / 15,000+) are not measured and must never be used.
+
+- Built a retrieval-augmented assistant over official IRCC immigration pages (corpus v2: 2,683 documents, 16,994 chunks; TODO(final testing pass): corpus v3 counts): hybrid search (stemmed BM25 + Qwen3-Embedding dense, RRF, bge-reranker-base cross-encoder on GPU), grounded answers with machine-checked citations, streamed in a Streamlit UI with failover across NVIDIA and Gemini free-tier models; local embeddings, no LangChain.
+- Designed an end-to-end evaluation on 129 hand-labelled questions (key facts, answer pages, expected answer / refuse / block) with LLM judges, where the answer judge is a different model from the generator; baseline (corpus v2, draft labels, judge not yet human-checked): 45 / 119 answers correct, 432 / 448 cited sentences supported, 5 / 103 wrong refusals. TODO(final testing pass): final correct, supported and context precision on corpus v3, split by checked and draft labels.
+- Replaced gold-URL Recall@6 with an LLM-judged metric after finding that 42 of 69 answered questions were answered by non-gold pages; chose every retrieval default by a rule fixed before the runs: Answered@6 60 → 69 of 98 (Dec 2026), and 47 → 51 of 115 on answer_found@6 for two chunks per page plus near-duplicate collapse (draft labels; small samples).
+- Cut retrieval latency from 20.8 s to about 0.6 s per query (Dec 5 corpus v1 on CPU, n=100 → Dec 14 corpus v2 on GPU, n=98, medians; fewer rerank candidates, ONNX Runtime on GPU); TODO(final testing pass): p95 under 1, 4 and 8 concurrent threads and median time to first streamed text.
+- Added guardrails with on/off switches for measurement: personal-information redaction before any external call, injection patterns, an LLM scope check, citation and prompt-leak checks on the output; in the baseline run 6 / 6 injection questions and 3 / 3 personal-information questions were handled correctly (redaction 3 / 3; n is tiny). TODO(final testing pass): what each guardrail catches and costs.
 
 ### Likely questions
 
@@ -615,5 +651,5 @@ Demo first: a working app makes the code walk easier to follow.
 - **Why no LangChain?** A small, explicit pipeline is easier to measure, debug and switch piece by piece.
 - **How do you prevent hallucination?** Grounding rules, required citations checked against the supplied documents, URLs only from the documents, the next model on failure, then a fixed message, and an explicit refusal.
 - **How do you handle prompt injection?** Retrieved text is marked as data; the question is in its own tags; regex patterns; an LLM scope check; a prompt-leak check on the way out.
-- **How would you scale it?** Move BM25, cooldowns and rate limits to shared services (e.g. Postgres full-text or a search service, Redis), run several app instances, refresh data by sitemap `lastmod`, stream answers.
-- **What would you do with more time?** Phase 3 refresh, the questions no setup answers (missing pages vs search failures), streaming, and a person checking the test-set labels.
+- **How would you scale it?** Move BM25, cooldowns and rate limits to shared services (e.g. Postgres full-text or a search service, Redis), run several app instances, and schedule the sitemap refresh (it already fetches only new or changed pages by `lastmod`).
+- **What would you do with more time?** The questions no setup answers (missing pages vs search failures; retrieval misses were 43 of 74 failures in the baseline), a scheduled refresh with HelpCentre re-fetching, measuring time to first streamed text (TODO(final testing pass)), and a person checking the test-set labels.
