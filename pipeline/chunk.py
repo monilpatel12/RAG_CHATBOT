@@ -1,14 +1,17 @@
 """Parent-child chunks from data/clean markdown."""
 
+import importlib.util
 import json
 import re
 from datetime import date
 from pathlib import Path
+from types import ModuleType
 from urllib.parse import urlsplit
 
 import tiktoken
 
-ROOT = Path(__file__).resolve().parents[1]
+PIPELINE_DIR = Path(__file__).resolve().parent
+ROOT = PIPELINE_DIR.parent
 CLEAN_DIR = ROOT / "data" / "clean"
 CHUNKS_PATH = ROOT / "data" / "chunks.jsonl"
 # Saved URLs no longer in the IRCC sitemap (written by sitemap_check.py); not chunked.
@@ -77,6 +80,24 @@ STAGES = (
 )
 CLEAN_KEYS = ("url", "title", "program", "last_modified")
 MISSING_SIDECAR_SAMPLE = 5  # file names shown when clean docs have no sidecar
+# Clean docs from IRCC HelpCentre answers (parse.py) carry doc_type, category and qnum in their
+# sidecar. One answer is usually one chunk; the question is the title, so it starts every chunk.
+HELPCENTRE_DOC_TYPE = "helpcentre_qa"
+HELPCENTRE_SIDECAR_KEYS = ("doc_type", "category", "qnum")
+
+
+def load_sibling(name: str) -> ModuleType:
+    """Load pipeline/<name>.py by path (as sitemap_check.py does): this file is also loaded by
+    path from sitemap_check.py, so pipeline/ is not always on sys.path."""
+    spec = importlib.util.spec_from_file_location(f"pipeline_{name}", PIPELINE_DIR / f"{name}.py")
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {PIPELINE_DIR / f'{name}.py'}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+helpcentre = load_sibling("fetch_helpcentre")  # one source of truth for the eval hold-out qnums
 
 
 class Block:
@@ -298,6 +319,24 @@ def document_type(url: str) -> str:
     raise ValueError(f"cannot tell doc_type from {url}")
 
 
+def helpcentre_qnum(meta: dict, name: str) -> str | None:
+    """The qnum of a HelpCentre answer doc, None for any other doc. Taken from the URL as well
+    as the sidecar, so a doc with a HelpCentre URL but no doc_type is still caught."""
+    url_qnum = helpcentre.qnum_in_url(str(meta["url"]))
+    if meta.get("doc_type") != HELPCENTRE_DOC_TYPE:
+        if url_qnum is not None:
+            raise ValueError(f"{name}: HelpCentre answer URL without doc_type {HELPCENTRE_DOC_TYPE}")
+        return None
+    missing = [key for key in HELPCENTRE_SIDECAR_KEYS if not meta.get(key)]
+    if missing:
+        raise ValueError(f"{name} missing {', '.join(missing)}")
+    if meta["category"] not in CATEGORIES:
+        raise ValueError(f"{name}: unknown category {meta['category']!r}")
+    if url_qnum is None or helpcentre.qnum_key(url_qnum) != helpcentre.qnum_key(meta["qnum"]):
+        raise ValueError(f"{name}: qnum {meta['qnum']!r} does not match the URL {meta['url']}")
+    return str(meta["qnum"])
+
+
 def load_clean_meta(path: Path) -> dict:
     sidecar = path.with_suffix(".json")
     if not sidecar.is_file():
@@ -390,7 +429,9 @@ def chunk_document(path: Path) -> tuple[list[dict], int, int, int]:
     url = str(meta["url"]).strip()
     last_modified = checked_last_modified(meta, path.with_suffix(".json").name)
     doc_id = path.stem
-    doc_type = document_type(url)
+    sidecar_name = path.with_suffix(".json").name
+    is_helpcentre = helpcentre_qnum(meta, sidecar_name) is not None
+    doc_type = HELPCENTRE_DOC_TYPE if is_helpcentre else document_type(url)
     records = []
     parents = 0
     parents_outside = 0
@@ -419,7 +460,9 @@ def chunk_document(path: Path) -> tuple[list[dict], int, int, int]:
                     "url": url,
                     "title": title,
                     "section": section,
-                    "category": match_label("\n".join((section, title, url)), CATEGORIES),
+                    "category": meta["category"] if is_helpcentre else match_label(
+                        "\n".join((section, title, url)), CATEGORIES
+                    ),
                     "program": meta["program"],
                     "stage": match_label("\n".join((section, title)), STAGES),
                     "doc_type": doc_type,
@@ -442,11 +485,30 @@ def main() -> None:
     check_sidecars(all_documents)
     check_unique_urls(all_documents)
     removed_urls = load_removed_urls()
+    held_qnums = helpcentre.held_out_qnums()
+    held_questions = helpcentre.held_out_questions()
     rule_counts = {prefix: 0 for prefix in KEPT_PATH_PREFIXES + EXCLUDED_PATH_PREFIXES}
     documents = []
     removed = 0
+    helpcentre_docs = 0
+    held_out: list[str] = []
+    held_out_by_title: list[str] = []
     for path in all_documents:
-        url = str(load_clean_meta(path)["url"]).strip()
+        meta = load_clean_meta(path)
+        url = str(meta["url"]).strip()
+        qnum = helpcentre_qnum(meta, path.with_suffix(".json").name)
+        if qnum is not None:
+            helpcentre_docs += 1
+            # Skip and count, not fail: fetch_helpcentre.py never saves these, so one here means the
+            # eval set grew after the fetch (or a manual fetch); data/raw/ is never deleted, so a
+            # hard failure would block every chunk run. The skip keeps it out of chunks.jsonl.
+            if helpcentre.qnum_key(qnum) in held_qnums:
+                held_out.append(qnum)
+                continue
+            # Second guard: the same question under another qnum (IRCC re-numbering or a duplicate).
+            if helpcentre.normalize_question(meta["title"]) in held_questions:
+                held_out_by_title.append(qnum)
+                continue
         rule = scope_rule(url)
         if rule is not None:
             rule_counts[rule] += 1
@@ -479,13 +541,18 @@ def main() -> None:
     CHUNKS_TMP_PATH.replace(CHUNKS_PATH)
 
     print(f"documents: {len(documents)}")
-    print(f"documents excluded: {len(all_documents) - len(documents) - removed}")
+    held_total = len(held_out) + len(held_out_by_title)
+    print(f"documents excluded: {len(all_documents) - len(documents) - removed - held_total}")
     for prefix in EXCLUDED_PATH_PREFIXES:
         print(f"  excluded by {prefix}: {rule_counts[prefix]}")
     print(f"documents kept by KEPT_PATH_PREFIXES: {sum(rule_counts[p] for p in KEPT_PATH_PREFIXES)}")
     for prefix in KEPT_PATH_PREFIXES:
         print(f"  kept by {prefix}: {rule_counts[prefix]}")
     print(f"documents skipped as removed from the sitemap: {removed}")
+    print(f"HelpCentre answers ({HELPCENTRE_DOC_TYPE}) in clean: {helpcentre_docs}")
+    print(f"  held out (eval qnums, not chunked): {len(held_out)} {' '.join(sorted(held_out, key=int))}")
+    print(f"  held out (title equals an eval question, not chunked): {len(held_out_by_title)} "
+          f"{' '.join(sorted(held_out_by_title, key=int))}")
     print(f"chunks created: {chunks}")
     print(f"parents: {parents}")
     print(f"children under {CHILD_MIN_TOKENS} tokens: {children_short}")

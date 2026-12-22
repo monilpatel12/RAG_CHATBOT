@@ -1,19 +1,23 @@
 """Turn raw HTML and PDF files into Markdown plus metadata."""
 
 import hashlib
+import importlib.util
 import json
 import re
 import sys
 from collections import Counter
 from pathlib import Path
+from types import ModuleType
 from urllib.parse import urlsplit
 
 import pymupdf
 import trafilatura
 from bs4 import BeautifulSoup, NavigableString
 
-RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
-CLEAN_DIR = Path(__file__).resolve().parents[1] / "data" / "clean"
+PIPELINE_DIR = Path(__file__).resolve().parent
+ROOT = PIPELINE_DIR.parent
+RAW_DIR = ROOT / "data" / "raw"
+CLEAN_DIR = ROOT / "data" / "clean"
 
 TITLE_SUFFIX = " - Canada.ca"
 CHROME_TAGS = ("nav", "footer", "header", "script", "style", "noscript")
@@ -37,6 +41,26 @@ CLEAN_PATTERNS = ("*.md", "*.json")
 NUL_CHAR = "\x00"
 ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 DATE_MODIFIED_ID = "date-modified"  # newer canada.ca template: <div id="date-modified">
+# IRCC HelpCentre answers (pipeline/fetch_helpcentre.py). Title = the question (<h1>); body = the
+# answer text after it, cut where the page details start, closing "See also" link lists dropped
+# (the same extract_answer the eval uses for official answers); links keep their text only, like
+# the other HTML pages. Bytes are decoded as UTF-8: the HTTP header wrongly says ISO-8859-1.
+HELPCENTRE_DOC_TYPE = "helpcentre_qa"
+HELPCENTRE_META_KEYS = ("qnum", "category")
+HELPCENTRE_SLUG_PREFIX = "english-helpcentre-answer-qnum-"  # + qnum; the URL path is the same for all
+
+
+def load_sibling(name: str) -> ModuleType:
+    """Load pipeline/<name>.py by path, as chunk.py and sitemap_check.py do."""
+    spec = importlib.util.spec_from_file_location(f"pipeline_{name}", PIPELINE_DIR / f"{name}.py")
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {PIPELINE_DIR / f'{name}.py'}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+helpcentre = load_sibling("fetch_helpcentre")  # the one answer-page check and answer extraction
 
 
 def raw_documents() -> list[Path]:
@@ -76,11 +100,12 @@ def short_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:HASH_PREFIX_LENGTH]
 
 
-def clean_stem(url: str, digest: str, seen_stems: set[str]) -> tuple[str, list[str]]:
+def clean_stem(url: str, digest: str, seen_stems: set[str], slug: str | None = None) -> tuple[str, list[str]]:
     """<slug cut to MAX_SLUG_LENGTH>-<hash8 of the raw bytes>. If an earlier URL already took
     that stem (same cut slug and same bytes), -<hash8 of the URL> is added; URLs are unique
-    after latest_per_url, so that suffix is too. Returns the stem and notes for the counts."""
-    slug = slug_from_url(url)
+    after latest_per_url, so that suffix is too. Returns the stem and notes for the counts.
+    slug: given for HelpCentre answers (all share one URL path); else built from the URL."""
+    slug = slug or slug_from_url(url)
     notes = ["slug_cut"] if len(slug) > MAX_SLUG_LENGTH else []
     stem = f"{slug[:MAX_SLUG_LENGTH]}-{digest[:HASH_PREFIX_LENGTH]}"
     if stem.lower() in seen_stems:  # lower: NTFS names are case-insensitive
@@ -222,6 +247,30 @@ def parse_html(body: bytes, url: str) -> tuple[str, dict]:
     return markdown.strip() + "\n", fields
 
 
+def parse_helpcentre(body: bytes, url: str, sidecar: dict) -> tuple[str, dict]:
+    """A HelpCentre answer page: the question as title, the answer as one paragraph per block."""
+    missing = [key for key in HELPCENTRE_META_KEYS if not sidecar.get(key)]
+    if missing:
+        raise ValueError(f"{HELPCENTRE_DOC_TYPE} sidecar for {url} missing {', '.join(missing)}")
+    # Same check as the fetcher: strict UTF-8, answer block, question <h1>; fails otherwise.
+    soup, main, heading, question = helpcentre.answer_page(body, url)
+    last_modified = page_date(soup)  # before extract_answer, which edits <main>
+    answer = helpcentre.extract_answer(main, heading)
+    paragraphs = [line for line in answer.splitlines() if line.strip()]
+    if not paragraphs:
+        raise ValueError(f"no answer text in {url}")
+    fields = {
+        "url": url,
+        "title": question,
+        "program": None,  # dcterms:subject on these pages is the same long topic list everywhere
+        "last_modified": last_modified,
+        "doc_type": HELPCENTRE_DOC_TYPE,
+        "category": sidecar["category"],
+        "qnum": str(sidecar["qnum"]),
+    }
+    return "\n\n".join(paragraphs) + "\n", fields
+
+
 def pdf_date(value: str | None) -> str | None:
     if not value:
         return None
@@ -328,7 +377,16 @@ def write_clean(path: Path, seen_stems: set[str]) -> list[str]:
     sidecar = load_sidecar(path, body)
     url = sidecar["url"]
     notes: list[str] = []
-    if path.suffix.lower() == ".html":
+    slug = None
+    if sidecar.get("doc_type") == HELPCENTRE_DOC_TYPE:
+        if path.suffix.lower() != ".html":
+            raise ValueError(f"{HELPCENTRE_DOC_TYPE} raw file must be .html: {path.name}")
+        markdown, fields = parse_helpcentre(body, url, sidecar)
+        slug = f"{HELPCENTRE_SLUG_PREFIX}{fields['qnum']}"
+        notes.append(HELPCENTRE_DOC_TYPE)
+    elif sidecar.get("doc_type") is not None:
+        raise ValueError(f"unknown doc_type {sidecar['doc_type']!r} in {path.with_suffix('.json').name}")
+    elif path.suffix.lower() == ".html":
         markdown, fields = parse_html(body, url)
     elif path.suffix.lower() == ".pdf":
         markdown, fields, title_source = parse_pdf(path, url)
@@ -342,7 +400,7 @@ def write_clean(path: Path, seen_stems: set[str]) -> list[str]:
         key: value.replace(NUL_CHAR, "") if isinstance(value, str) else value
         for key, value in fields.items()
     }
-    slug, slug_notes = clean_stem(url, sidecar["sha256"], seen_stems)
+    slug, slug_notes = clean_stem(url, sidecar["sha256"], seen_stems, slug)
     seen_stems.add(slug.lower())
     (CLEAN_DIR / f"{slug}.md").write_text(markdown, encoding="utf-8")
     (CLEAN_DIR / f"{slug}.json").write_text(
@@ -406,6 +464,7 @@ def main() -> None:
     print(f"duplicate stems given a URL hash: {notes['slug_duplicate']}")
     print(f"PDF titles from first text line: {notes['pdf_title_from_text']}")
     print(f"PDF titles from file name: {notes['pdf_title_from_filename']}")
+    print(f"HelpCentre answers ({HELPCENTRE_DOC_TYPE}): {notes[HELPCENTRE_DOC_TYPE]}")
     if failed:
         raise SystemExit(1)
 
