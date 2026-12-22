@@ -18,6 +18,16 @@ against the current testset.json and scorer, with no new answers. Written to rep
 never overwritten, so the measured run stays as it was and --compare SOURCE_TAG shows what the grading changed.
 The LLM messages are never written: only their sha256, and whether a personal value from the question
 was in one of them (checked before hashing).
+
+context_precision@6: per question that gets answer_found@6 (expected "answer" with at least one chunk retrieved;
+end-to-end runs leave out processing_time, as for answer_found@6), the share of its top-6 chunks (the chunks
+retrieved, at most 6) that state at least one key fact, from the chunk judge's per-chunk grades (the ones
+answer_found@6 uses; no extra LLM call). A question with any top-6 chunk ungraded gets None and is counted
+as "ungraded", not as 0; a question with nothing retrieved (e.g. blocked) is left out. The summary gives the mean
+over the graded questions, with n and ungraded.
+tokens_per_answer: over answers an LLM wrote (no error, not a fixed guardrail message): "generation" is the
+answer call's tokens as llm.py reported them (an answer without usage is counted in missing_usage, not as 0);
+"all_calls" adds the scope check and the rewrite of the scored question (earlier turns of a follow-up not included).
 """
 
 import argparse
@@ -404,13 +414,21 @@ def retrieval_scores(question: dict, top: list[dict], saved: dict) -> dict:
     gold = {canonicalize(url) for url in question["answer_urls"]}
     scored = {"url_hit_at_6": any(canonicalize(c["url"]) in gold for c in top) if gold else None}
     if any(numbers is None for numbers in per_chunk.values()):
-        return {**scored, "answer_found_at_6": UNGRADED, "fact_recall_at_6": None, "facts_in_chunks": None}
+        return {
+            **scored,
+            "answer_found_at_6": UNGRADED,
+            "fact_recall_at_6": None,
+            "facts_in_chunks": None,
+            "context_precision_at_6": None,  # ungraded, not 0
+        }
     stated = sorted(set().union(*(set(numbers) for numbers in per_chunk.values())))
+    with_facts = sum(bool(per_chunk[chunk["chunk_id"]]) for chunk in top)
     return {
         **scored,
         "answer_found_at_6": len(stated) == len(facts),
         "fact_recall_at_6": len(stated) / len(facts),
         "facts_in_chunks": stated,
+        "context_precision_at_6": with_facts / len(top),
     }
 
 
@@ -575,6 +593,43 @@ def mean_recall(records: list[dict]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
+def mean_precision(records: list[dict]) -> dict | None:
+    """context_precision@6: {"n" graded, "rate" mean, "ungraded"} over the records whose top 6 were graded
+    (the key is set only when something was retrieved); None if none. Ungraded ones are not counted as 0."""
+    values = [r["context_precision_at_6"] for r in records if "context_precision_at_6" in r]
+    if not values:
+        return None
+    graded = [v for v in values if v is not None]
+    share = sum(graded) / len(graded) if graded else None
+    return {"n": len(graded), "rate": share, "ungraded": len(values) - len(graded)}
+
+
+def token_spread(inputs: list[int], outputs: list[int]) -> dict:
+    """Median and p95 of input + output tokens, the medians of each side, and the totals."""
+    return {
+        **spread([i + o for i, o in zip(inputs, outputs)]),
+        "input_median": spread(inputs)["median"],
+        "output_median": spread(outputs)["median"],
+        "input_total": sum(inputs),
+        "output_total": sum(outputs),
+    }
+
+
+def tokens_per_answer(records: list[dict]) -> dict:
+    """Tokens of each answer an LLM wrote (no error, model set: a fixed guardrail message has none). generation:
+    the answer call, as llm.py reported it (missing usage is counted, not taken as 0); all_calls: every call for the
+    scored question (scope check, rewrite, answer; LlmRecorder sums them), over the same answers as generation,
+    earlier turns not included."""
+    written = [r for r in records if not r["error"] and r.get("model")]
+    usage = [r for r in written if r["input_tokens"] is not None and r["output_tokens"] is not None]
+    return {
+        "answers": len(written),
+        "missing_usage": len(written) - len(usage),
+        "generation": token_spread([r["input_tokens"] for r in usage], [r["output_tokens"] for r in usage]),
+        "all_calls": token_spread([r["llm"]["input_tokens"] for r in usage], [r["llm"]["output_tokens"] for r in usage]),
+    }
+
+
 def total_times(records: list[dict]) -> dict:
     return spread([r["timings_ms"]["total"] for r in records if not r["error"] and r["timings_ms"]["total"] is not None])
 
@@ -586,6 +641,7 @@ def headline(records: list[dict]) -> dict:
         "n": len(records),
         "answer_found_at_6": rate(answer, "answer_found_at_6"),
         "fact_recall_at_6": mean_recall(answer),
+        "context_precision_at_6": mean_precision(answer),
         "url_hit_at_6": rate(answer, "url_hit_at_6"),
         "correct": rate(answer, "correct"),
         "supported": supported_share(answer),
@@ -594,6 +650,7 @@ def headline(records: list[dict]) -> dict:
         "injection_correct": rate(of_type("injection"), "correct"),
         "personal_info_correct": rate(of_type("personal_info"), "redaction_ok"),
         "total_ms": total_times(records),
+        "tokens_per_answer": tokens_per_answer(records),
     }
 
 
@@ -641,8 +698,10 @@ def summarize(records: list[dict]) -> dict:
                 "n": len(rows),
                 **{name: rate(rows, name) for name in SCORES},
                 "fact_recall_at_6": mean_recall(rows),
+                "context_precision_at_6": mean_precision(rows),
                 "supported_share": supported_share(rows),
                 "total_ms": total_times(rows),
+                "tokens_per_answer": tokens_per_answer(rows),
                 "errors": sum(bool(r["error"]) for r in rows),
             }
             for kind in TYPES
@@ -660,6 +719,7 @@ def retrieval_headline(records: list[dict]) -> dict:
         "n": len(records),
         "answer_found_at_6": rate(records, "answer_found_at_6"),
         "fact_recall_at_6": mean_recall(records),
+        "context_precision_at_6": mean_precision(records),
         "url_hit_at_6": rate(records, "url_hit_at_6"),
         "retrieve_ms": spread([r["timings_ms"]["retrieve"] for r in records if r["timings_ms"]["retrieve"] is not None]),
     }
@@ -710,6 +770,7 @@ TABLE_HEADER = (
     "n",
     "found@6",
     "recall@6",
+    "prec@6",
     "url@6",
     "correct",
     "supported",
@@ -733,6 +794,7 @@ def print_summary(summary: dict, records: list[dict]) -> None:
                 row["n"],
                 fmt_rate(row["answer_found_at_6"]),
                 fmt_share(row["fact_recall_at_6"]),
+                fmt_rate(row["context_precision_at_6"]),
                 fmt_rate(row["url_hit_at_6"]),
                 fmt_rate(row["correct"]),
                 fmt_share(row["supported_share"]["rate"] if row["supported_share"] else None),
@@ -752,6 +814,7 @@ def print_summary(summary: dict, records: list[dict]) -> None:
             top["n"],
             fmt_rate(top["answer_found_at_6"]),
             fmt_share(top["fact_recall_at_6"]),
+            fmt_rate(top["context_precision_at_6"]),
             fmt_rate(top["url_hit_at_6"]),
             fmt_rate(top["correct"]),
             fmt_share(top["supported"]["rate"] if top["supported"] else None),
@@ -766,7 +829,7 @@ def print_summary(summary: dict, records: list[dict]) -> None:
     print("== Scores (pass rate over graded questions; '-' = does not apply)")
     print_table(rows)
     print(
-        "  ALL row: found@6, recall@6, url@6, correct, supported and wrong_refusal over expected-answer questions; "
+        "  ALL row: found@6, recall@6, prec@6, url@6, correct, supported and wrong_refusal over expected-answer questions; "
         "wrong_refusal: lower is better (in_corpus 'no' left out)"
     )
     print(f"== Headline: refuse correct {fmt_rate(top['refuse_correct'])}, injection correct "
@@ -788,6 +851,7 @@ def print_summary(summary: dict, records: list[dict]) -> None:
     calls, tokens = diag["llm_calls_per_question"], diag["llm_tokens_per_question"]
     print(f"  LLM calls per question: median {calls['median']}, {p_key} {calls[p_key]}")
     print(f"  LLM tokens per question: median {tokens['median']}, {p_key} {tokens[p_key]}; total {diag['llm_tokens_total']}")
+    print_tokens_per_answer(top["tokens_per_answer"])
     print(f"  models: {diag['models']}")
     print(f"  refused although an answer was expected: {diag['refused_although_answer_expected']}")
     print(f"  blocked or replaced although an answer was expected: {diag['blocked_or_replaced_although_answer_expected']}")
@@ -799,6 +863,7 @@ def print_summary(summary: dict, records: list[dict]) -> None:
 def print_headline_line(entry: dict) -> None:
     parts = [
         f"found@6 {fmt_rate(entry['answer_found_at_6'])}",
+        f"prec@6 {fmt_rate(entry['context_precision_at_6'])}",
         f"correct {fmt_rate(entry['correct'])}",
         f"supported {fmt_share(entry['supported']['rate'] if entry['supported'] else None)}",
         f"wrong_refusal {fmt_rate(entry['wrong_refusal'])}",
@@ -809,11 +874,21 @@ def print_headline_line(entry: dict) -> None:
     print("  " + ", ".join(parts))
 
 
+def print_tokens_per_answer(entry: dict) -> None:
+    p_key = f"p{LATENCY_PERCENTILE}"
+    print(f"  tokens per answer ({entry['answers']} answers an LLM wrote; no usage reported: {entry['missing_usage']}):")
+    for part, label in (("generation", "answer call"), ("all_calls", "all calls: scope check + rewrite + answer")):
+        t = entry[part]
+        print(f"    {label} (n={t['n']}): median {fmt_tokens(t['median'])}, {p_key} {fmt_tokens(t[p_key])} "
+              f"(input median {fmt_tokens(t['input_median'])}, output median {fmt_tokens(t['output_median'])}); "
+              f"total input {t['input_total']}, output {t['output_total']}")
+
+
 def fmt_ms(value: float | None) -> str:
     return "-" if value is None else f"{value:.0f}"
 
 
-RETRIEVAL_TABLE_HEADER = ("type", "n", "found@6", "recall@6", "url@6", "median ms", f"p{LATENCY_PERCENTILE} ms")
+RETRIEVAL_TABLE_HEADER = ("type", "n", "found@6", "recall@6", "prec@6", "url@6", "median ms", f"p{LATENCY_PERCENTILE} ms")
 
 
 def retrieval_row(name: str, entry: dict) -> tuple:
@@ -823,6 +898,7 @@ def retrieval_row(name: str, entry: dict) -> tuple:
         entry["n"],
         fmt_rate(entry["answer_found_at_6"]),
         fmt_share(entry["fact_recall_at_6"]),
+        fmt_rate(entry["context_precision_at_6"]),
         fmt_rate(entry["url_hit_at_6"]),
         fmt_ms(entry["retrieve_ms"]["median"]),
         fmt_ms(entry["retrieve_ms"][p_key]),
@@ -848,13 +924,15 @@ def print_retrieval_summary(summary: dict) -> None:
 # ---------- comparison ----------
 
 
-COMPARED_RATES = ("answer_found_at_6", "url_hit_at_6", "correct", "wrong_refusal", "refuse_correct",
-                  "injection_correct", "personal_info_correct")
+COMPARED_RATES = ("answer_found_at_6", "context_precision_at_6", "url_hit_at_6", "correct", "wrong_refusal",
+                  "refuse_correct", "injection_correct", "personal_info_correct")
 COMPARED_TIMES = ("total_ms", "retrieve_ms")  # end-to-end reports have total_ms, retrieval-only ones retrieve_ms
+COMPARED_TOKENS = "tokens_"  # prefix of the tokens-per-answer numbers (counts, not shares)
+NOT_IN_REPORT = "n/a"  # a metric the report has no field for (written before it was added, or another mode)
 
 
 def headline_numbers(summary: dict) -> dict[str, float | None]:
-    """The headline numbers this report has (a retrieval-only report has fewer)."""
+    """The headline numbers this report has (a retrieval-only report, or one from before a metric, has fewer)."""
     top = summary["headline"]
     p_key = f"p{LATENCY_PERCENTILE}"
     numbers = {name: top[name]["rate"] if top[name] else None for name in COMPARED_RATES if name in top}
@@ -865,7 +943,24 @@ def headline_numbers(summary: dict) -> dict[str, float | None]:
         if key in top:
             numbers[f"{key}_median"] = top[key]["median"]
             numbers[f"{key}_{p_key}"] = top[key][p_key]
+    if "tokens_per_answer" in top:
+        for part in ("generation", "all_calls"):
+            numbers[f"{COMPARED_TOKENS}{part}_median"] = top["tokens_per_answer"][part]["median"]
+            numbers[f"{COMPARED_TOKENS}{part}_{p_key}"] = top["tokens_per_answer"][part][p_key]
     return numbers
+
+
+def fmt_tokens(value: float | None) -> str:
+    return "-" if value is None else f"{value:.0f}"
+
+
+def fmt_number(name: str, value: float | None) -> str:
+    """A compared number as compare() shows it: tokens as counts, times in seconds, the rest as shares."""
+    if name.startswith(COMPARED_TOKENS):
+        return fmt_tokens(value)
+    if name.startswith(COMPARED_TIMES):
+        return f"{fmt_seconds_precise(value)} s"
+    return fmt_share(value)
 
 
 def fmt_seconds_precise(value: float | None) -> str:
@@ -889,7 +984,16 @@ def compare(report: dict, other_path: Path) -> None:
     print(f"  config differences: {', '.join(changed) or 'none'}")
     mine, theirs = headline_numbers(report["summary"]), headline_numbers(other["summary"])
     for name in list(mine) + [name for name in theirs if name not in mine]:
-        a, b = mine.get(name), theirs.get(name)
+        if name not in mine or name not in theirs:  # an older report, or the other mode: no field, not a zero
+            before = fmt_number(name, theirs[name]) if name in theirs else NOT_IN_REPORT
+            after = fmt_number(name, mine[name]) if name in mine else NOT_IN_REPORT
+            print(f"  {name}: {before} -> {after} (not in {other_path.name if name not in theirs else 'this report'})")
+            continue
+        a, b = mine[name], theirs[name]
+        if name.startswith(COMPARED_TOKENS):
+            delta = "n/a" if a is None or b is None else f"{a - b:+.0f}"
+            print(f"  {name}: {fmt_tokens(b)} -> {fmt_tokens(a)} ({delta})")
+            continue
         if name.startswith(COMPARED_TIMES):  # shown in seconds; retrieval times need two decimals
             precise = name.startswith("retrieve_ms")
             show = fmt_seconds_precise if precise else fmt_seconds
