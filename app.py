@@ -1,6 +1,7 @@
 """Streamlit UI: a chat with follow-up questions and cited IRCC sources. Chats live in the browser's sessionStorage."""
 
 import json
+import logging
 import threading
 import time
 import uuid
@@ -12,6 +13,14 @@ import streamlit as st
 from quality import guardrails
 import retrieve
 from generate import answer
+
+# Step logs in the terminal: model, timings, counts and guardrail names. Never the question or the answer.
+LOGGERS = ("retrieve", "guardrails", "cache", "ingest", "llm")
+logging.basicConfig(
+    level=logging.WARNING, format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S", force=True
+)
+for logger_name in LOGGERS:
+    logging.getLogger(logger_name).setLevel(logging.INFO)
 
 TITLE = "IRCC Immigration Assistant"
 # Gemini's free tier may use the content sent for training, hence the personal-information warning.

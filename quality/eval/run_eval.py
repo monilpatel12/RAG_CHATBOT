@@ -33,8 +33,7 @@ LLM_CHAIN_ENV = "LLM_CHAIN"  # read by llm.py; set before generate/llm are impor
 # NVIDIA only by default: Gemini's 20/day free quota would run out partway, and one run must not mix models.
 DEFAULT_EVAL_CHAIN = (
     "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,"
-    "nvidia:minimaxai/minimax-m3.1-flash,"
-    "nvidia:moonshotai/kimi-k3.1-pro"
+    "nvidia:minimaxai/minimax-m3.1-flash"
 )
 NO_CANDIDATE_CAP = "none"  # --candidate-chunks-per-page none: no per-URL cap before the rerank cut
 MODE_RETRIEVAL = "retrieval"

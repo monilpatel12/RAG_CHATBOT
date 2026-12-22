@@ -42,6 +42,8 @@ DEFAULT_ONNX_DEVICE = "cuda"
 ONNX_PROVIDERS = {"cuda": "CUDAExecutionProvider", "cpu": "CPUExecutionProvider"}
 SCROLL_PAGE_SIZE = 1000
 DELETE_BATCH_SIZE = 1000
+LOG_TOP_MATCHES = 3  # best Qdrant matches shown in the log
+CHUNK_ID_PREFIX = "en-immigration-refugees-citizenship-"  # cut from chunk ids in the log
 TEXT_HASH_KEY = "text_sha256"
 
 CHUNK_KEYS = (
@@ -447,6 +449,8 @@ def dense_search(
         if not chunk_id:
             raise RuntimeError(f"Qdrant point {point.id} has no chunk_id")
         chunk_ids.append(str(chunk_id))
+    for rank, (point, chunk_id) in enumerate(zip(found.points[:LOG_TOP_MATCHES], chunk_ids), start=1):
+        log.info("  qdrant #%d similarity=%.3f %s", rank, point.score, chunk_id.removeprefix(CHUNK_ID_PREFIX))
     return chunk_ids
 
 

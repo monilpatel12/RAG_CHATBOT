@@ -25,7 +25,6 @@ PROVIDERS = {
 DEFAULT_CHAIN = [
     ("nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b"),
     ("nvidia", "minimaxai/minimax-m3.1-flash"),
-    ("nvidia", "moonshotai/kimi-k3.1-pro"),
     ("google", "gemini-4-hydrogen"),
     ("google", "gemini-3.8-flash"),
     ("google", "gemini-3.5-flash-lite"),
@@ -33,7 +32,6 @@ DEFAULT_CHAIN = [
 # From NVIDIA's request samples. Merged per model; never overrides model/messages/max_tokens/timeout.
 MODEL_PARAMS = {
     "nvidia/nemotron-3.5-super-vl-120b-a12b": {"extra_body": {"chat_template_kwargs": {"enable_thinking": True}}},
-    "moonshotai/kimi-k3.1-pro": {"reasoning_effort": "low"},
 }
 CHAIN_ENV = "LLM_CHAIN"  # optional override: "provider:model,provider:model"
 

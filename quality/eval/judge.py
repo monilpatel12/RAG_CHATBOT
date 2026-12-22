@@ -34,12 +34,18 @@ from ingest import fetch_chunks, load_config, postgres_connect, text_hash  # noq
 
 JUDGE_MODEL = "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"  # passages: official answers and key facts
 CHUNK_JUDGE = JUDGE_MODEL  # passages are IRCC text, so nemotron (the generator) may grade them
-ANSWER_JUDGE = "nvidia:moonshotai/kimi-k3.1-pro"  # answers are written by nemotron, so a different model grades them
+# Answers are graded by a model that never writes them: not in llm.DEFAULT_CHAIN (checked below), not Gemini
+# (one test run needs about 260 judge calls; the free tier allows 20 a day), and not the nemotron family.
+# Dec 21: kimi (the first answer judge) and minimax timed out on every call; qwen4 answered a ping in 0.8 s.
+ANSWER_JUDGE = "nvidia:qwen/qwen4-35b-a3b"
 JUDGE_CHAIN = llm.parse_chain(JUDGE_MODEL)
 ANSWER_JUDGE_CHAIN = llm.parse_chain(ANSWER_JUDGE)
-_unknown = [entry for entry in JUDGE_CHAIN + ANSWER_JUDGE_CHAIN if entry not in llm.DEFAULT_CHAIN]
+_unknown = [entry for entry in JUDGE_CHAIN if entry not in llm.DEFAULT_CHAIN]
 if _unknown:
     raise ValueError(f"judge models not in llm.DEFAULT_CHAIN: {_unknown}")
+_self_graded = [entry for entry in ANSWER_JUDGE_CHAIN if entry in llm.DEFAULT_CHAIN]
+if _self_graded:
+    raise ValueError(f"the answer judge must not be a model that writes answers: {_self_graded}")
 
 QUESTIONS_PATH = EVAL_DIR / "questions.json"
 JUDGMENTS_PATH = EVAL_DIR / "judgments.jsonl"

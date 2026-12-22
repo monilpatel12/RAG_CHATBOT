@@ -74,6 +74,8 @@ EMBEDDINGS = {
 EMBEDDING = "qwen3"  # judged eval Dec 14 (Step E, n=98): Answered@6 69 vs 65 for bge-base (same search + reranker)
 WARM_UP_TEXT = "warm up"
 
+log = logging.getLogger("retrieve")  # step timings only, never the question
+
 last_timings: dict[str, float] = {}  # seconds per stage of the last retrieve() call
 last_candidate_urls: list[str] = []  # urls of all fused candidates, RRF order, before rerank
 last_scored_candidates: list[dict] = []  # every candidate, best first: url, chunk_id, rrf_rank, rerank_score
@@ -353,17 +355,28 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
     started = time.perf_counter()
 
     step = time.perf_counter()
+    log.info("1 EMBED   turning the question into a vector...")
     vector = _embed_query(_dense_query_text(query))
     timings["embed"] = time.perf_counter() - step
+    log.info(
+        "1 EMBED   %s: %d numbers in %.0f ms, first 4: %s",
+        _embedding()["model"], len(vector), timings["embed"] * 1000, [round(x, 3) for x in vector[:4]],
+    )  # fmt: skip
 
     with postgres_connect(_get_config()) as conn:
         step = time.perf_counter()
         bm25_ids = _get_bm25_index(conn).search(query, _settings["search_depth"])
         timings["bm25"] = time.perf_counter() - step
+        log.info("2 BM25    %d chunks in %.0f ms", len(bm25_ids), timings["bm25"] * 1000)
 
         step = time.perf_counter()
+        log.info("3 QDRANT  searching %s with that vector...", _embedding()["collection"])
         dense_ids = dense_search(_get_qdrant(), vector, _settings["search_depth"], _embedding()["collection"])
         timings["dense"] = time.perf_counter() - step
+        log.info(
+            "3 QDRANT  %d chunks in %.0f ms",
+            len(dense_ids), timings["dense"] * 1000,
+        )  # fmt: skip
 
         step = time.perf_counter()
         chunks, collapsed = _candidates(conn, bm25_ids, dense_ids)  # "fetch" includes the collapse
@@ -380,6 +393,7 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
     step = time.perf_counter()
     scored = _score(query, chunks)
     timings["rerank"] = time.perf_counter() - step
+    log.info("4 RERANK  %d chunks in %.0f ms", len(scored), timings["rerank"] * 1000)
     last_scored_candidates = [
         {
             "url": chunk["url"],
@@ -390,6 +404,13 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
         for chunk in scored
     ]
     results = _cap_per_url(scored, _settings["max_chunks_per_url"], top_k)
+    log.info("5 TO LLM  best %d chunks:", len(results))
+    for n, chunk in enumerate(results, start=1):
+        score = "none" if chunk["rerank_score"] is None else f"{chunk['rerank_score']:.2f}"
+        log.info(
+            "  [%d] rerank=%s bm25 rank=%s qdrant rank=%s | %s | %s",
+            n, score, chunk["bm25_rank"], chunk["dense_rank"], chunk["section"], chunk["url"].rsplit("/", 1)[-1],
+        )  # fmt: skip
 
     timings["total"] = time.perf_counter() - started
     last_timings = timings
