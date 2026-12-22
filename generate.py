@@ -49,7 +49,8 @@ HISTORY_TURNS = 3  # exchanges (a question and its answer) sent to the rewrite
 HISTORY_ANSWER_CHARS = 1000  # each assistant answer is cut to this many characters
 REWRITE_MAX_CHARS = 500  # a longer (or empty) rewrite falls back to the original question
 HISTORY_ROLE_LABELS = {"user": "User", "assistant": "Assistant"}
-CONTEXT_FIELD = "text"  # child chunk; "parent_text" can be tried later through eval
+CONTEXT_FIELDS = ("text", "parent_text")  # the child chunk, or the parent section it was cut from
+CONTEXT_FIELD = "text"  # child chunk; parent_text is measured in Phase B (run_testset.py --context-field)
 CHUNK_SEPARATOR = "\n\n"
 # [1], [1][2] (two matches) and [1, 2] (one group, numbers split below)
 CITATION_GROUP_RE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
@@ -59,6 +60,14 @@ URL_TRAILING_CHARS = ").,;]"
 MS_PER_SECOND = 1000
 
 log = logging.getLogger("generate")
+
+
+def set_context_field(field: str) -> None:
+    """Send this chunk field to the LLM as each document's text (for eval runs). Unknown field: ValueError."""
+    global CONTEXT_FIELD
+    if field not in CONTEXT_FIELDS:
+        raise ValueError(f"context field must be one of {', '.join(CONTEXT_FIELDS)}, got {field!r}")
+    CONTEXT_FIELD = field
 
 
 def date_text(value) -> str:

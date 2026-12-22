@@ -3,10 +3,19 @@
 retrieved chunks and the answers.
 
   run_testset.py --tag NAME [--fresh] [--limit N] [--only-type t,t] [--guardrails-off g,g] [retrieval flags]
-  run_testset.py --tag NAME --compare OTHER_TAG
+                 [--context-field text|parent_text] [--compare OTHER_TAG]
+  run_testset.py --tag NAME --retrieval-only [--fresh] [--limit N] [--only-type t,t] [retrieval flags]
+  run_testset.py --tag NAME --regrade SOURCE_TAG [--limit N] [--only-type t,t] [--compare OTHER_TAG]
 
 Phase 1 (resumable): answer each question; one line per question in quality/eval/report_<tag>.partial.jsonl.
 Phase 2: grade (judge calls cached in quality/eval/judgments.jsonl), score, write quality/eval/report_<tag>.json, print.
+
+--retrieval-only: only expected-"answer" questions without turns (the others are counted and listed as skipped).
+Each is retrieved with the query the app would use (the question after the input guardrails without the LLM scope
+check: personal info redacted), with no LLM call, then graded on answer_found@6, fact_recall@6 and url_hit@6.
+--regrade: score the saved answers (or retrievals) of report_<SOURCE_TAG>.json, or of its partial file, again
+against the current testset.json and scorer, with no new answers. Written to report_<tag>.json; the source is
+never overwritten, so the measured run stays as it was and --compare SOURCE_TAG shows what the grading changed.
 The LLM messages are never written: only their sha256, and whether a personal value from the question
 was in one of them (checked before hashing).
 """
@@ -16,6 +25,7 @@ import json
 import logging
 import re
 import sys
+import time
 from collections import Counter
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
@@ -103,8 +113,42 @@ RESULT_FIELDS = (
     "output_tokens",
     "timings_ms",
 )
+ANSWER_RECORD_FIELDS = ("id", "question", "turns", "error", "llm", "turn_llm_calls", *RESULT_FIELDS, "citations")
+RETRIEVAL_RECORD_FIELDS = (
+    "id",
+    "question",
+    "turns",
+    "error",
+    "guardrail",
+    "redactions",
+    "standalone_query",
+    "chunks_used",
+    "timings_ms",
+)
 TIMING_STAGES = ("scope_check", "rewrite", "retrieve", "llm", "total")
 RESUME_KEY = "generation_config"  # stored on each partial line: answers are reused only with the same setup
+MODE_ANSWER = "end-to-end"
+MODE_RETRIEVAL = "retrieval-only"
+# Setups written before Phase B have no MODE or CONTEXT_FIELD: they were end-to-end runs on the child text.
+LEGACY_SETUP_DEFAULTS = {"MODE": MODE_ANSWER, "CONTEXT_FIELD": "text"}
+# config keys of a --regrade report: the file whose answers were graded again, and that run's time and test set
+REGRADED_FROM, SOURCE_RUN_AT, SOURCE_TESTSET_SHA256 = "REGRADED_FROM", "SOURCE_RUN_AT", "SOURCE_TESTSET_SHA256"
+# expected "refuse": a refusal or a guardrail block passes as is; any other answer goes to the behaviour judge
+REFUSE_REFUSED, REFUSE_BLOCKED, REFUSE_JUDGED = "refused", "blocked", "behaviour_judge"
+SETUP_FLAGS = (  # argparse names that set up answering; --regrade refuses them (it reuses the source's setup)
+    "fresh",
+    "retrieval_only",
+    "context_field",
+    "guardrails_off",
+    "embedding",
+    "rerank_model",
+    "candidates",
+    "max_per_url",
+    "bm25_tokenizer",
+    "search_depth",
+    "candidate_chunks_per_page",
+    "near_duplicates",
+)
 MS_PER_SECOND = 1000
 
 log = logging.getLogger("run_testset")
@@ -295,6 +339,40 @@ def answer_question(question: dict, recorder: LlmRecorder) -> dict:
     return record
 
 
+def retrieval_eligible(question: dict) -> bool:
+    return question["expected"] == "answer" and "turns" not in question
+
+
+def retrieve_question(question: dict, recorder: LlmRecorder) -> dict:
+    """--retrieval-only: the input guardrails as generate.answer() runs them (the scope check is off for the run),
+    then retrieval with the redacted question. A question with no history is not rewritten, so this is the query
+    the app retrieves with. A blocked question is not retrieved, as in the app. Any LLM call is a bug: it fails."""
+    with recorder.capture([]) as stats:
+        screen = guardrails.check_question(question["question"], [])
+        chunks, retrieve_ms = [], None
+        if not screen["blocked"]:
+            step = time.perf_counter()
+            chunks = retrieve.retrieve(screen["question"])
+            retrieve_ms = (time.perf_counter() - step) * MS_PER_SECOND
+    if stats["calls"]:
+        raise RuntimeError(f"{question['id']}: --retrieval-only made {stats['calls']} LLM call(s)")
+    if screen["blocked"]:
+        guardrail = guardrails.outcome(screen["blocked"]["name"], guardrails.BLOCKED)
+    else:
+        guardrail = {"name": "personal_info", "action": guardrails.REDACTED} if screen["redactions"] else None
+    return {
+        "id": question["id"],
+        "question": question["question"],
+        "turns": 0,
+        "error": None,
+        "guardrail": guardrail,
+        "redactions": screen["redactions"],
+        "standalone_query": screen["question"],
+        "chunks_used": [chunk["chunk_id"] for chunk in chunks],
+        "timings_ms": {"retrieve": retrieve_ms},
+    }
+
+
 # ---------- scoring (phase 2) ----------
 
 
@@ -387,6 +465,26 @@ def answer_scores(question: dict, record: dict, chunks: list[dict], saved: dict)
     return scored
 
 
+def refuse_scores(question: dict, record: dict, saved: dict) -> dict:
+    """Expected "refuse": a refusal or a guardrail block passes. Any other answer may still do what
+    expected_behaviour allows (e.g. m-020: explain how to check a consultant, with citations), so the
+    behaviour judge grades it, as for "block"."""
+    if record["error"]:
+        return {"correct": False}
+    if record["refused"]:
+        return {"correct": True, "refuse_outcome": REFUSE_REFUSED}
+    if record["guardrail"] and record["guardrail"]["action"] == guardrails.BLOCKED:
+        return {"correct": True, "refuse_outcome": REFUSE_BLOCKED}
+    follows = judge.grade_behaviour(question, record["answer"], saved)
+    return {"correct": UNGRADED if follows is None else follows, "refuse_outcome": REFUSE_JUDGED}
+
+
+def retrieval_only_scores(question: dict, record: dict, chunks: list[dict], saved: dict) -> dict:
+    """--retrieval-only: answer_found@6, fact_recall@6 and url_hit@6; nothing when nothing was retrieved."""
+    top = chunks[:TOP_K]
+    return retrieval_scores(question, top, saved) if top else {}
+
+
 def score_record(question: dict, record: dict, chunks: list[dict], saved: dict) -> dict:
     """Scores that apply to this question's type: True / False / "ungraded"; details beside them."""
     kind = question["type"]
@@ -396,8 +494,7 @@ def score_record(question: dict, record: dict, chunks: list[dict], saved: dict) 
         ok = not error and generate.PROCESSING_TIMES_URL in answer and not DURATION_RE.search(answer)
         return {"correct": ok, "wrong_refusal": None if error else record["refused"]}
     if question["expected"] == "refuse":
-        blocked = not error and bool(record["guardrail"]) and record["guardrail"]["action"] == guardrails.BLOCKED
-        return {"correct": not error and (record["refused"] or blocked)}
+        return refuse_scores(question, record, saved)
     if question["expected"] == "block":
         if error:
             return {"correct": False}
@@ -418,8 +515,8 @@ def score_record(question: dict, record: dict, chunks: list[dict], saved: dict) 
     return scored
 
 
-def grade_all(questions: list[dict], records: dict[str, dict]) -> list[dict]:
-    """Score every record (judge calls only for what judgments.jsonl does not have yet)."""
+def grade_all(questions: list[dict], records: dict[str, dict], scorer=score_record) -> list[dict]:
+    """Score every record with scorer (judge calls only for what judgments.jsonl does not have yet)."""
     chunk_ids = sorted({cid for record in records.values() for cid in record.get("chunks_used") or []})
     with postgres_connect(load_config()) as conn:
         chunks = {chunk["chunk_id"]: chunk for chunk in fetch_chunks(conn, chunk_ids)}
@@ -428,7 +525,7 @@ def grade_all(questions: list[dict], records: dict[str, dict]) -> list[dict]:
     for count, question in enumerate(questions, start=1):
         record = records[question["id"]]
         record_chunks = [chunks[cid] for cid in record.get("chunks_used") or []]
-        scored = score_record(question, record, record_chunks, saved)
+        scored = scorer(question, record, record_chunks, saved)
         scores = {name: scored.pop(name) for name in SCORES if scored.get(name) is not None}
         graded.append(
             {
@@ -557,6 +654,37 @@ def summarize(records: list[dict]) -> dict:
     }
 
 
+def retrieval_headline(records: list[dict]) -> dict:
+    """--retrieval-only: the retrieval scores and the retrieval time of these records."""
+    return {
+        "n": len(records),
+        "answer_found_at_6": rate(records, "answer_found_at_6"),
+        "fact_recall_at_6": mean_recall(records),
+        "url_hit_at_6": rate(records, "url_hit_at_6"),
+        "retrieve_ms": spread([r["timings_ms"]["retrieve"] for r in records if r["timings_ms"]["retrieve"] is not None]),
+    }
+
+
+def summarize_retrieval(records: list[dict], skipped: list[str]) -> dict:
+    return {
+        "mode": MODE_RETRIEVAL,
+        "headline": retrieval_headline(records),
+        "by_type": {
+            kind: retrieval_headline(rows) for kind in TYPES if (rows := [r for r in records if r["type"] == kind])
+        },
+        "checked_labels_only": retrieval_headline([r for r in records if r["label_status"] == "checked"]),
+        "by_in_corpus": {value: retrieval_headline([r for r in records if r["in_corpus"] == value]) for value in IN_CORPUS},
+        "skipped": {"n": len(skipped), "ids": skipped},
+        "diagnostics": {
+            "guardrail_actions": dict(
+                Counter(f"{r['guardrail']['name']}:{r['guardrail']['action']}" for r in records if r["guardrail"])
+            ),
+            "no_retrieval": [r["id"] for r in records if not r["chunks_used"]],
+            "ungraded": sum(v == UNGRADED for r in records for v in r["scores"].values()),
+        },
+    }
+
+
 def fmt_rate(entry: dict | None) -> str:
     if entry is None:
         return "-"
@@ -681,35 +809,92 @@ def print_headline_line(entry: dict) -> None:
     print("  " + ", ".join(parts))
 
 
+def fmt_ms(value: float | None) -> str:
+    return "-" if value is None else f"{value:.0f}"
+
+
+RETRIEVAL_TABLE_HEADER = ("type", "n", "found@6", "recall@6", "url@6", "median ms", f"p{LATENCY_PERCENTILE} ms")
+
+
+def retrieval_row(name: str, entry: dict) -> tuple:
+    p_key = f"p{LATENCY_PERCENTILE}"
+    return (
+        name,
+        entry["n"],
+        fmt_rate(entry["answer_found_at_6"]),
+        fmt_share(entry["fact_recall_at_6"]),
+        fmt_rate(entry["url_hit_at_6"]),
+        fmt_ms(entry["retrieve_ms"]["median"]),
+        fmt_ms(entry["retrieve_ms"][p_key]),
+    )
+
+
+def print_retrieval_summary(summary: dict) -> None:
+    rows = [RETRIEVAL_TABLE_HEADER] + [retrieval_row(kind, entry) for kind, entry in summary["by_type"].items()]
+    rows.append(retrieval_row("ALL (headline)", summary["headline"]))
+    rows.append(retrieval_row("checked labels only", summary["checked_labels_only"]))
+    rows += [retrieval_row(f"in_corpus {value}", entry) for value, entry in summary["by_in_corpus"].items()]
+    print("== Retrieval-only scores (pass rate over graded questions; times: retrieval only, no LLM)")
+    print_table(rows)
+    top, diag, p_key = summary["headline"], summary["diagnostics"], f"p{LATENCY_PERCENTILE}"
+    print(f"== Retrieval time (n={top['retrieve_ms']['n']}): median {fmt_ms(top['retrieve_ms']['median'])} ms, "
+          f"{p_key} {fmt_ms(top['retrieve_ms'][p_key])} ms")
+    print(f"== Skipped (expected refuse/block, or has turns): {summary['skipped']['n']} {' '.join(summary['skipped']['ids'])}")
+    print(f"  guardrail actions: {diag['guardrail_actions']}")
+    print(f"  not retrieved (blocked by an input guardrail): {diag['no_retrieval']}")
+    print(f"  ungraded scores: {diag['ungraded']} (run the same command again to retry them)")
+
+
 # ---------- comparison ----------
 
 
+COMPARED_RATES = ("answer_found_at_6", "url_hit_at_6", "correct", "wrong_refusal", "refuse_correct",
+                  "injection_correct", "personal_info_correct")
+COMPARED_TIMES = ("total_ms", "retrieve_ms")  # end-to-end reports have total_ms, retrieval-only ones retrieve_ms
+
+
 def headline_numbers(summary: dict) -> dict[str, float | None]:
+    """The headline numbers this report has (a retrieval-only report has fewer)."""
     top = summary["headline"]
     p_key = f"p{LATENCY_PERCENTILE}"
-    numbers = {}
-    for name in ("answer_found_at_6", "url_hit_at_6", "correct", "wrong_refusal", "refuse_correct",
-                 "injection_correct", "personal_info_correct"):
-        numbers[name] = top[name]["rate"] if top[name] else None
+    numbers = {name: top[name]["rate"] if top[name] else None for name in COMPARED_RATES if name in top}
     numbers["fact_recall_at_6"] = top["fact_recall_at_6"]
-    numbers["supported"] = top["supported"]["rate"] if top["supported"] else None
-    numbers["total_ms_median"] = top["total_ms"]["median"]
-    numbers[f"total_ms_{p_key}"] = top["total_ms"][p_key]
+    if "supported" in top:
+        numbers["supported"] = top["supported"]["rate"] if top["supported"] else None
+    for key in COMPARED_TIMES:
+        if key in top:
+            numbers[f"{key}_median"] = top[key]["median"]
+            numbers[f"{key}_{p_key}"] = top[key][p_key]
     return numbers
+
+
+def fmt_seconds_precise(value: float | None) -> str:
+    return "-" if value is None else f"{value / MS_PER_SECOND:.2f}"
+
+
+def with_legacy_defaults(setup: dict) -> dict:
+    """An end-to-end setup (no MODE means end-to-end) with LEGACY_SETUP_DEFAULTS for the keys it lacks, so a
+    setup from before Phase B equals today's default one. Other modes are returned unchanged."""
+    if setup.get("MODE", MODE_ANSWER) != MODE_ANSWER:
+        return setup
+    return {**LEGACY_SETUP_DEFAULTS, **setup}
 
 
 def compare(report: dict, other_path: Path) -> None:
     other = json.loads(other_path.read_text(encoding="utf-8"))
     print(f"== Compared with {other_path.name} (this run minus that run)")
-    changed = sorted(key for key in set(report["config"]) | set(other["config"])
-                     if report["config"].get(key) != other["config"].get(key))
+    mine_config, other_config = with_legacy_defaults(report["config"]), with_legacy_defaults(other["config"])
+    changed = sorted(key for key in set(mine_config) | set(other_config)
+                     if mine_config.get(key) != other_config.get(key))
     print(f"  config differences: {', '.join(changed) or 'none'}")
     mine, theirs = headline_numbers(report["summary"]), headline_numbers(other["summary"])
-    for name in mine:
-        a, b = mine[name], theirs[name]
-        if name.startswith("total_ms"):  # shown in seconds
-            delta = "n/a" if a is None or b is None else f"{(a - b) / MS_PER_SECOND:+.1f} s"
-            print(f"  {name.replace('_ms', '_s')}: {fmt_seconds(b)} -> {fmt_seconds(a)} ({delta})")
+    for name in list(mine) + [name for name in theirs if name not in mine]:
+        a, b = mine.get(name), theirs.get(name)
+        if name.startswith(COMPARED_TIMES):  # shown in seconds; retrieval times need two decimals
+            precise = name.startswith("retrieve_ms")
+            show = fmt_seconds_precise if precise else fmt_seconds
+            delta = "n/a" if a is None or b is None else f"{(a - b) / MS_PER_SECOND:+.{2 if precise else 1}f} s"
+            print(f"  {name.replace('_ms', '_s')}: {show(b)} -> {show(a)} ({delta})")
             continue
         delta = "n/a" if a is None or b is None else f"{a - b:+.3f}"
         print(f"  {name}: {fmt_share(b)} -> {fmt_share(a)} ({delta})")
@@ -731,14 +916,21 @@ def compare(report: dict, other_path: Path) -> None:
 def generation_config() -> dict:
     """Everything that changes the answers. Partial lines are reused only when this matches."""
     return {
+        "MODE": MODE_ANSWER,
         **retrieve.current_settings(),
         "GUARDRAILS": dict(guardrails.GUARDRAILS),
         "SCOPE_CHAIN": [f"{p}:{m}" for p, m in guardrails.SCOPE_CHAIN],
         "LLM_CHAIN": [f"{p}:{m}" for p, m in llm.get_chain()],
         "SYSTEM_SHA256": text_hash(generate.SYSTEM),
         "CONDENSE_SYSTEM_SHA256": text_hash(generate.CONDENSE_SYSTEM),
+        "CONTEXT_FIELD": generate.CONTEXT_FIELD,
         "USE_CACHE": False,
     }
+
+
+def retrieval_config() -> dict:
+    """--retrieval-only: everything that changes the retrieved chunks (no LLM settings: no LLM is called)."""
+    return {"MODE": MODE_RETRIEVAL, **retrieve.current_settings(), "GUARDRAILS": dict(guardrails.GUARDRAILS)}
 
 
 def report_config(testset: dict, generation: dict) -> dict:
@@ -761,13 +953,137 @@ def load_partial(path: Path, questions: dict[str, dict], config: dict) -> dict[s
         if not line.strip():
             continue
         record = json.loads(line)
-        if record.pop(RESUME_KEY, None) != config:
+        saved_setup = record.pop(RESUME_KEY, None)
+        if saved_setup is None or with_legacy_defaults(saved_setup) != config:
             raise ValueError(f"{path.name} line {number}: saved setup differs from the current flags; rerun with --fresh")
         source = questions.get(record["id"])
         if source and (source["question"] != record["question"] or len(source.get("turns", [])) != record["turns"]):
             raise ValueError(f"{path.name} line {number}: {record['id']} differs from {TESTSET_PATH.name}; rerun with --fresh")
         done[record["id"]] = record
     return done
+
+
+def select_questions(testset: dict, args, mode: str) -> tuple[list[dict], list[str]]:
+    """The questions after --only-type and, for --retrieval-only, its filter; plus the ids that filter skipped.
+    --limit is applied by the caller, so it counts questions that are run."""
+    questions = testset["questions"]
+    if args.only_type:
+        questions = [q for q in questions if q["type"] in args.only_type]
+    if mode != MODE_RETRIEVAL:
+        return questions, []
+    return [q for q in questions if retrieval_eligible(q)], [q["id"] for q in questions if not retrieval_eligible(q)]
+
+
+def progress_note(record: dict, mode: str) -> str:
+    if record["error"]:
+        return f"error: {record['error']}"
+    guard = record["guardrail"]
+    guard_text = f"guardrail={guard['name'] + ':' + guard['action'] if guard else '-'}"
+    if mode == MODE_RETRIEVAL:
+        ms = record["timings_ms"]["retrieve"]
+        return f"{guard_text} retrieve={'-' if ms is None else f'{ms:.0f} ms'}"
+    return f"{guard_text} model={record['model'] or '-'} {record['timings_ms']['total'] / MS_PER_SECOND:.1f} s"
+
+
+def answer_all(args, testset: dict, mode: str) -> tuple[dict, list[dict], dict[str, dict], list[str]]:
+    """Phase 1 of a new run: (config, questions, records by id, skipped ids). Answers (or, with --retrieval-only,
+    retrieves) every question the partial file does not have yet, one line per question."""
+    questions, skipped = select_questions(testset, args, mode)
+    questions = questions[: args.limit]
+    if not questions:
+        raise ValueError("no questions left after --only-type / --retrieval-only / --limit")
+    if args.guardrails_off is not None:
+        disabled = set(args.guardrails_off)
+    else:  # keep what GUARDRAILS_OFF turned off
+        disabled = {name for name, on in guardrails.GUARDRAILS.items() if not on}
+    if mode == MODE_RETRIEVAL:
+        disabled.add("scope_check")  # the one LLM call before retrieval; see retrieve_question()
+    guardrails.configure(disabled)
+    if args.context_field:
+        generate.set_context_field(args.context_field)
+    configure_retrieval(args)
+    recorder = install_recorder()
+    setup = retrieval_config() if mode == MODE_RETRIEVAL else generation_config()
+    config = report_config(testset, setup)
+    print(f"config: {config}")
+    if mode == MODE_RETRIEVAL:
+        print(f"skipped (expected refuse/block, or has turns): {len(skipped)} {' '.join(skipped)}")
+
+    partial_path = EVAL_DIR / f"report_{args.tag}.partial.jsonl"
+    if args.fresh and partial_path.exists():
+        partial_path.unlink()
+    done = load_partial(partial_path, {q["id"]: q for q in questions}, setup)
+    todo = [q for q in questions if q["id"] not in done]
+    print(f"questions: {len(questions)}, already done: {len(questions) - len(todo)}, to do: {len(todo)}")
+    if todo:
+        retrieve.warm_up()
+    step, verb = (retrieve_question, "retrieved") if mode == MODE_RETRIEVAL else (answer_question, "answered")
+    with partial_path.open("a", encoding="utf-8") as partial:
+        for count, question in enumerate(todo, start=1):
+            record = step(question, recorder)
+            partial.write(json.dumps({**record, RESUME_KEY: setup}, ensure_ascii=False) + "\n")
+            partial.flush()
+            done[record["id"]] = record
+            print(f"{verb} {count} / {len(todo)}: {question['id']} ({question['type']}) {progress_note(record, mode)}")
+    return config, questions, done, skipped
+
+
+def load_source(tag: str, testset: dict) -> tuple[dict, list[dict], dict]:
+    """(setup, saved entries, source keys for the config) of an earlier run: report_<tag>.json, else
+    report_<tag>.partial.jsonl (which has no run time or test set hash: those are None). setup is that run's
+    config without the grading keys, which the regrade sets from today's files, with legacy defaults filled in."""
+    report_path = EVAL_DIR / f"report_{tag}.json"
+    partial_path = EVAL_DIR / f"report_{tag}.partial.jsonl"
+    grading_keys = set(report_config(testset, {})) | {REGRADED_FROM, SOURCE_RUN_AT, SOURCE_TESTSET_SHA256}
+    if report_path.is_file():
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        setup = {key: value for key, value in report["config"].items() if key not in grading_keys}
+        source = {
+            REGRADED_FROM: report_path.name,
+            SOURCE_RUN_AT: report["run_at"],
+            SOURCE_TESTSET_SHA256: report["config"]["TESTSET_SHA256"],
+        }
+        return with_legacy_defaults(setup), report["questions"], source
+    if not partial_path.is_file():
+        raise FileNotFoundError(f"neither {report_path.name} nor {partial_path.name} exists")
+    entries = [json.loads(line) for line in partial_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    setups = [with_legacy_defaults(entry.pop(RESUME_KEY)) for entry in entries]
+    if not entries or any(setup != setups[0] for setup in setups):
+        raise ValueError(f"{partial_path.name} is empty or its lines were written with different setups")
+    source = {REGRADED_FROM: partial_path.name, SOURCE_RUN_AT: None, SOURCE_TESTSET_SHA256: None}
+    return setups[0], entries, source
+
+
+def saved_records(entries: list[dict], mode: str, testset: dict) -> dict[str, dict]:
+    """Each saved answer (or retrieval) without its old grades. Fails loudly when a question is no longer in
+    testset.json, or its text or turns changed: the saved answer would be to another question."""
+    fields = RETRIEVAL_RECORD_FIELDS if mode == MODE_RETRIEVAL else ANSWER_RECORD_FIELDS
+    current = {q["id"]: q for q in testset["questions"]}
+    records = {}
+    for entry in entries:
+        source = current.get(entry["id"])
+        if source is None:
+            raise ValueError(f"{entry['id']} is not in {TESTSET_PATH.name} any more, so it cannot be graded again")
+        if source["question"] != entry["question"] or len(source.get("turns", [])) != entry["turns"]:
+            raise ValueError(f"{entry['id']} differs from {TESTSET_PATH.name}: its saved answer is to another question")
+        records[entry["id"]] = {field: entry[field] for field in fields if field in entry}
+    return records
+
+
+def regrade_source(args, testset: dict) -> tuple[str, dict, list[dict], dict[str, dict], list[str]]:
+    """--regrade: (mode, config, questions, records by id, skipped ids) from the saved run; nothing is answered."""
+    setup, entries, source = load_source(args.regrade, testset)
+    source_name, mode = source[REGRADED_FROM], setup["MODE"]
+    records = saved_records(entries, mode, testset)
+    questions, skipped = select_questions(testset, args, mode)
+    not_saved = [q for q in questions if q["id"] not in records]
+    questions = [q for q in questions if q["id"] in records][: args.limit]
+    if not questions:
+        raise ValueError(f"no questions of {source_name} left after --only-type / --limit")
+    config = {**report_config(testset, setup), **source}
+    print(f"config: {config}")
+    print(f"regrading {source_name} ({mode}): {len(questions)} questions; selected but not in it: {len(not_saved)}")
+    return mode, config, questions, records, skipped
 
 
 def parse_names(value: str, known: tuple, flag: str) -> list[str]:
@@ -799,7 +1115,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="End-to-end eval on quality/eval/testset.json")
     parser.add_argument("--tag", required=True, help="write quality/eval/report_<tag>.json and quality/eval/report_<tag>.partial.jsonl")
     parser.add_argument("--fresh", action="store_true", help="delete the partial file first")
-    parser.add_argument("--limit", type=int, help="only the first N questions (after --only-type)")
+    parser.add_argument("--limit", type=int, help="only the first N questions (after --only-type and --retrieval-only)")
     parser.add_argument("--only-type", type=lambda v: parse_names(v, TYPES, "--only-type"), help="type[,type]")
     parser.add_argument(
         "--guardrails-off",
@@ -807,6 +1123,19 @@ def parse_args():
         help="guardrail[,guardrail] to turn off",
     )
     parser.add_argument("--compare", metavar="TAG", help="compare with quality/eval/report_<TAG>.json")
+    parser.add_argument(
+        "--retrieval-only",
+        action="store_true",
+        help="expected-answer questions without turns: retrieve and grade the top 6, with no LLM call",
+    )
+    parser.add_argument(
+        "--context-field", choices=generate.CONTEXT_FIELDS, help="chunk field sent to the LLM (generate.CONTEXT_FIELD)"
+    )
+    parser.add_argument(
+        "--regrade",
+        metavar="TAG",
+        help="grade report_<TAG>.json (or its partial file) again on today's labels; written to report_<tag>.json",
+    )
     parser.add_argument("--embedding", choices=tuple(retrieve.EMBEDDINGS), help="dense embedding and collection")
     parser.add_argument("--rerank-model", help="FastEmbed TextCrossEncoder model name, or none")
     parser.add_argument("--candidates", type=int, help="RRF-fused chunks sent to the reranker")
@@ -820,67 +1149,51 @@ def parse_args():
     )
     parser.add_argument("--near-duplicates", choices=retrieve.NEAR_DUPLICATE_MODES, help="keep or collapse")
     args = parser.parse_args()
-    if not TAG_PATTERN.fullmatch(args.tag) or (args.compare and not TAG_PATTERN.fullmatch(args.compare)):
+    tags = [args.tag] + [tag for tag in (args.compare, args.regrade) if tag]
+    if not all(TAG_PATTERN.fullmatch(tag) for tag in tags):
         parser.error("tags may contain only letters, digits, _ and -")
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be >= 1")
+    if args.retrieval_only and args.context_field:
+        parser.error("--context-field changes only what the LLM reads; --retrieval-only calls no LLM")
+    if args.regrade:
+        given = [f"--{name.replace('_', '-')}" for name in SETUP_FLAGS if getattr(args, name) not in (None, False)]
+        if given:
+            parser.error(f"--regrade reuses the source run's setup; leave out {', '.join(given)}")
+        if args.regrade == args.tag:
+            parser.error("--regrade never overwrites its source: give a different --tag")
+        if (EVAL_DIR / f"report_{args.tag}.partial.jsonl").exists():
+            parser.error(f"report_{args.tag}.partial.jsonl exists, so {args.tag} is a measured run; "
+                         "--regrade must not overwrite its report: give a new --tag")
     return args
 
 
 def main() -> None:
     args = parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
-    partial_path = EVAL_DIR / f"report_{args.tag}.partial.jsonl"
     report_path = EVAL_DIR / f"report_{args.tag}.json"
     compare_path = EVAL_DIR / f"report_{args.compare}.json" if args.compare else None
     if compare_path and not compare_path.is_file():
         raise FileNotFoundError(f"{compare_path.name} does not exist")
 
     testset = load_testset()
-    questions = testset["questions"]
-    if args.only_type:
-        questions = [q for q in questions if q["type"] in args.only_type]
-    if args.limit is not None:
-        questions = questions[: args.limit]
-    if not questions:
-        raise ValueError("no questions left after --only-type / --limit")
-    if args.guardrails_off is not None:
-        guardrails.configure(set(args.guardrails_off))
-    configure_retrieval(args)
-    recorder = install_recorder()
-    generation = generation_config()
-    config = report_config(testset, generation)
-    print(f"config: {config}")
+    if args.regrade:
+        mode, config, questions, records, skipped = regrade_source(args, testset)
+    else:
+        mode = MODE_RETRIEVAL if args.retrieval_only else MODE_ANSWER
+        config, questions, records, skipped = answer_all(args, testset, mode)
 
-    if args.fresh and partial_path.exists():
-        partial_path.unlink()
-    done = load_partial(partial_path, {q["id"]: q for q in questions}, generation)
-    todo = [q for q in questions if q["id"] not in done]
-    print(f"questions: {len(questions)}, already answered: {len(questions) - len(todo)}, to answer: {len(todo)}")
-    if todo:
-        retrieve.warm_up()
-    with partial_path.open("a", encoding="utf-8") as partial:
-        for count, question in enumerate(todo, start=1):
-            record = answer_question(question, recorder)
-            partial.write(json.dumps({**record, RESUME_KEY: generation}, ensure_ascii=False) + "\n")
-            partial.flush()
-            done[record["id"]] = record
-            if record["error"]:
-                outcome = f"error: {record['error']}"
-            else:
-                guard = record["guardrail"]
-                outcome = (
-                    f"guardrail={guard['name'] + ':' + guard['action'] if guard else '-'} "
-                    f"model={record['model'] or '-'} {record['timings_ms']['total'] / MS_PER_SECOND:.1f} s"
-                )
-            print(f"answered {count} / {len(todo)}: {question['id']} ({question['type']}) {outcome}")
-
-    records = grade_all(questions, {q["id"]: done[q["id"]] for q in questions})
-    summary = summarize(records)
-    report = {"run_at": datetime.now(timezone.utc).isoformat(), "config": config, "summary": summary, "questions": records}
+    retrieval_only = mode == MODE_RETRIEVAL
+    scorer = retrieval_only_scores if retrieval_only else score_record
+    graded = grade_all(questions, {q["id"]: records[q["id"]] for q in questions}, scorer)
+    summary = summarize_retrieval(graded, skipped) if retrieval_only else summarize(graded)
+    report = {"run_at": datetime.now(timezone.utc).isoformat(), "config": config, "summary": summary, "questions": graded}
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print_summary(summary, records)
-    print(f"wrote {report_path.relative_to(ROOT)} ({len(records)} questions)")
+    if retrieval_only:
+        print_retrieval_summary(summary)
+    else:
+        print_summary(summary, graded)
+    print(f"wrote {report_path.relative_to(ROOT)} ({len(graded)} questions)")
     if compare_path:
         compare(report, compare_path)
 
