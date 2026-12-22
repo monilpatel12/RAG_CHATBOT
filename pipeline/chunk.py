@@ -73,6 +73,7 @@ STAGES = (
     "Policy updates",
 )
 CLEAN_KEYS = ("url", "title", "program", "last_modified")
+MISSING_SIDECAR_SAMPLE = 5  # file names shown when clean docs have no sidecar
 
 
 class Block:
@@ -337,6 +338,17 @@ def checked_last_modified(meta: dict, name: str) -> str:
     return value
 
 
+def check_sidecars(documents: list[Path]) -> None:
+    """Fail the whole run if any clean .md has no .json sidecar, naming the count and the first few.
+    Decided Dec 22 (Phase D1): fail loudly, never skip (AGENTS.md "Fail loudly on bad input")."""
+    missing = [path.name for path in documents if not path.with_suffix(".json").is_file()]
+    if missing:
+        sample = "\n  ".join(missing[:MISSING_SIDECAR_SAMPLE])
+        raise FileNotFoundError(
+            f"{len(missing)} clean docs have no .json sidecar; re-run parse.py. First few:\n  {sample}"
+        )
+
+
 def check_unique_urls(documents: list[Path]) -> None:
     """Fail if two clean docs share a URL (stale files from an older parse run)."""
     owners: dict[str, str] = {}
@@ -413,6 +425,7 @@ def main() -> None:
         print("documents: 0")
         print("chunks created: 0")
         raise FileNotFoundError(f"no markdown files in {CLEAN_DIR}")
+    check_sidecars(all_documents)
     check_unique_urls(all_documents)
     rule_counts = {prefix: 0 for prefix in KEPT_PATH_PREFIXES + EXCLUDED_PATH_PREFIXES}
     documents = []

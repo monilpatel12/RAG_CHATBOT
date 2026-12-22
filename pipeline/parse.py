@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -21,8 +22,17 @@ CHROME_IDS = ("wb-bnr", "wb-sm", "wb-info", "gc-info")
 HEADING_TAGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 TABLE_BLOCK_OVERLAP = 0.5
 META_KEYS = ("url", "fetched_at", "sha256")
-MAX_CLEAN_PATH_LENGTH = 240
+# Clean stem = <slug cut to MAX_SLUG_LENGTH>-<sha256 of the raw bytes, first 8>. A fixed cut, so
+# doc_ids are the same in every checkout. 176 is the cut corpus v2 got in the main checkout, so
+# existing doc_ids and chunk_ids (and the judgments cached under them) keep their keys.
+MAX_SLUG_LENGTH = 176
 HASH_PREFIX_LENGTH = 8
+# A PDF with no title metadata: the first line on its first page with at least this many
+# letters (skips stray marks like "`" or a page number), cut to MAX_PDF_TITLE_LENGTH; else
+# the PDF's file name from its URL.
+PDF_TITLE_PAGES = 1
+PDF_TITLE_MIN_LETTERS = 3
+MAX_PDF_TITLE_LENGTH = 150
 CLEAN_PATTERNS = ("*.md", "*.json")
 NUL_CHAR = "\x00"
 ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -62,22 +72,23 @@ def slug_from_url(url: str) -> str:
     return slug
 
 
-def clean_stem(url: str, digest: str, seen_slugs: set[str]) -> str:
+def short_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:HASH_PREFIX_LENGTH]
+
+
+def clean_stem(url: str, digest: str, seen_stems: set[str]) -> tuple[str, list[str]]:
+    """<slug cut to MAX_SLUG_LENGTH>-<hash8 of the raw bytes>. If an earlier URL already took
+    that stem (same cut slug and same bytes), -<hash8 of the URL> is added; URLs are unique
+    after latest_per_url, so that suffix is too. Returns the stem and notes for the counts."""
     slug = slug_from_url(url)
-    hash_len = HASH_PREFIX_LENGTH
-    while True:
-        suffix = f"-{digest[:hash_len]}"
-        budget = MAX_CLEAN_PATH_LENGTH - len(str(CLEAN_DIR)) - len(suffix) - len(".md") - 2
-        if budget < 1:
-            raise RuntimeError(f"clean directory path is too long: {CLEAN_DIR}")
-        stem = f"{slug[:budget]}{suffix}"
-        if stem not in seen_slugs:
-            return stem
-        if hash_len >= len(digest):
-            hash_len += 1
-            digest = f"{digest}{hash_len}"
-            continue
-        hash_len += 1
+    notes = ["slug_cut"] if len(slug) > MAX_SLUG_LENGTH else []
+    stem = f"{slug[:MAX_SLUG_LENGTH]}-{digest[:HASH_PREFIX_LENGTH]}"
+    if stem.lower() in seen_stems:  # lower: NTFS names are case-insensitive
+        stem = f"{stem}-{short_hash(url)}"
+        notes.append("slug_duplicate")
+    if stem.lower() in seen_stems:
+        raise ValueError(f"clean stem {stem} is already taken (same URL hash prefix)")
+    return stem, notes
 
 
 def meta_content(soup: BeautifulSoup, name: str) -> str | None:
@@ -261,15 +272,40 @@ def page_to_markdown(page) -> str:
     return "\n\n".join(text for _, text in items)
 
 
-def parse_pdf(path: Path, url: str) -> tuple[str, dict]:
+def first_text_line(document) -> str | None:
+    for page_number in range(min(PDF_TITLE_PAGES, document.page_count)):
+        for line in document[page_number].get_text("text").splitlines():
+            line = " ".join(line.split())
+            if sum(char.isalpha() for char in line) >= PDF_TITLE_MIN_LETTERS:
+                return line[:MAX_PDF_TITLE_LENGTH].strip()
+    return None
+
+
+def url_file_name(url: str) -> str:
+    name = Path(urlsplit(url).path).stem.strip()
+    if not name:
+        raise ValueError(f"no file name in {url}")
+    return name
+
+
+def pdf_title(document, url: str) -> tuple[str, str]:
+    """Title metadata, else the first text line, else the file name. Returns (title, source)."""
+    title = ((document.metadata or {}).get("title") or "").strip()
+    if title:
+        return title, "metadata"
+    title = first_text_line(document)
+    if title:
+        return title, "pdf_title_from_text"
+    return url_file_name(url), "pdf_title_from_filename"
+
+
+def parse_pdf(path: Path, url: str) -> tuple[str, dict, str]:
     document = pymupdf.open(path)
     try:
         if document.page_count == 0:
             raise ValueError(f"PDF has no pages: {path.name}")
         info = document.metadata or {}
-        title = (info.get("title") or "").strip()
-        if not title:
-            raise ValueError(f"no title metadata in {path.name}")
+        title, title_source = pdf_title(document, url)
         pages = [page_to_markdown(page).strip() for page in document]
         # TODO: PDF heading levels are not inferred from font size.
         fields = {
@@ -283,17 +319,21 @@ def parse_pdf(path: Path, url: str) -> tuple[str, dict]:
     markdown = "\n\n".join(page for page in pages if page)
     if not markdown.strip():
         raise ValueError(f"no content extracted from {url}")
-    return markdown.strip() + "\n", fields
+    return markdown.strip() + "\n", fields, title_source
 
 
-def write_clean(path: Path, seen_slugs: set[str]) -> None:
+def write_clean(path: Path, seen_stems: set[str]) -> list[str]:
+    """Parse one raw file into data/clean. Returns notes (slug cut, title fallback) to count."""
     body = path.read_bytes()
     sidecar = load_sidecar(path, body)
     url = sidecar["url"]
+    notes: list[str] = []
     if path.suffix.lower() == ".html":
         markdown, fields = parse_html(body, url)
     elif path.suffix.lower() == ".pdf":
-        markdown, fields = parse_pdf(path, url)
+        markdown, fields, title_source = parse_pdf(path, url)
+        if title_source != "metadata":
+            notes.append(title_source)
     else:
         raise ValueError(f"unsupported file {path.name}")
     # PyMuPDF can return NUL characters (e.g. from form fields); PostgreSQL rejects them.
@@ -302,13 +342,14 @@ def write_clean(path: Path, seen_slugs: set[str]) -> None:
         key: value.replace(NUL_CHAR, "") if isinstance(value, str) else value
         for key, value in fields.items()
     }
-    slug = clean_stem(url, sidecar["sha256"], seen_slugs)
-    seen_slugs.add(slug)
+    slug, slug_notes = clean_stem(url, sidecar["sha256"], seen_stems)
+    seen_stems.add(slug.lower())
     (CLEAN_DIR / f"{slug}.md").write_text(markdown, encoding="utf-8")
     (CLEAN_DIR / f"{slug}.json").write_text(
         json.dumps(fields, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
+    return notes + slug_notes
 
 
 def clear_clean_dir() -> int:
@@ -347,12 +388,13 @@ def main() -> None:
     print(f"old clean files removed: {clear_clean_dir()}")
     documents, older_duplicates = latest_per_url(raw_documents())
     print(f"older duplicate fetches skipped: {older_duplicates}")
-    seen_slugs: set[str] = set()
+    seen_stems: set[str] = set()
+    notes: Counter[str] = Counter()
     parsed = 0
     failed = 0
     for path in documents:
         try:
-            write_clean(path, seen_slugs)
+            notes.update(write_clean(path, seen_stems))
         except Exception as exc:
             failed += 1
             print(f"failed: {path.name}: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -360,6 +402,10 @@ def main() -> None:
             parsed += 1
     print(f"parsed: {parsed}")
     print(f"failed: {failed}")
+    print(f"slugs cut to {MAX_SLUG_LENGTH} chars: {notes['slug_cut']}")
+    print(f"duplicate stems given a URL hash: {notes['slug_duplicate']}")
+    print(f"PDF titles from first text line: {notes['pdf_title_from_text']}")
+    print(f"PDF titles from file name: {notes['pdf_title_from_filename']}")
     if failed:
         raise SystemExit(1)
 
