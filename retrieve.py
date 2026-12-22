@@ -35,10 +35,12 @@ BM25_TOKENIZERS = {"raw": tokenize, "stemmed": tokenize_stemmed}
 BM25_TOKENIZER = "stemmed"  # judged eval Dec 14 (Step E, n=98)
 SEARCH_DEPTH = 200  # results taken from BM25, and from dense, before RRF; judged eval Dec 14 (Step E, n=98)
 # At most this many chunks of each URL (best RRF first) before the cut to RERANK_CANDIDATES; None = no cap.
-CANDIDATE_CHUNKS_PER_PAGE = 1  # judged eval Dec 14 (Step E, n=98), as one_chunk_per_page=True
+# Retrieval-only eval Dec 22 (Phase B2, n=115, draft labels): r_two_dedup (2 per page, 2 per URL, collapse)
+# answer_found@6 51 vs 47 for r_base; 2 chunks alone or collapse alone did not pass the rule.
+CANDIDATE_CHUNKS_PER_PAGE = 2  # Phase B2, see above
 # "keep": candidates as they are. "collapse": skip a candidate whose text is a near-duplicate of one kept.
 NEAR_DUPLICATE_MODES = ("keep", "collapse")
-NEAR_DUPLICATES = "keep"
+NEAR_DUPLICATES = "collapse"  # Phase B2, see above
 NEAR_DUPLICATE_JACCARD = 0.75  # chosen from data, see top of file
 SHINGLE_WORDS = 3  # word n-gram size for the Jaccard similarity
 TOKEN_RE = re.compile(r"[a-z0-9]+")
@@ -47,7 +49,7 @@ NO_RERANKER = "none"  # as rerank_model: keep the RRF order, rerank_score is Non
 RERANK_CANDIDATES = 20  # eval Dec 8: R@6 0.466 vs 0.411 baseline; ~0.65 s rerank vs ~19 s
 FINAL_TOP_K = 6
 # At most this many chunks per URL in the final results.
-MAX_CHUNKS_PER_URL = 1  # eval Dec 8: R@6 0.466 vs 0.411 baseline; ~0.65 s rerank vs ~19 s
+MAX_CHUNKS_PER_URL = 2  # Phase B2 (r_two_dedup), see CANDIDATE_CHUNKS_PER_PAGE
 # BGE v1.5 instruction for short query -> passage retrieval. Dense query only;
 # BM25, the reranker and the stored chunks never get it. FastEmbed 0.9.1 does not add it.
 QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
