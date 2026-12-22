@@ -1,5 +1,7 @@
 """Send a chat request down the LLM chain (NVIDIA, Google Gemini) and return the first valid answer.
 
+complete() returns the whole answer; stream_complete() yields it as it arrives (see its docstring).
+
 Single process, single user. Not built (add if multiple workers or paid models):
 Redis-shared cooldowns, a circuit breaker, concurrency caps, spend caps.
 """
@@ -10,6 +12,7 @@ import os
 import random
 import re
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import openai
@@ -50,6 +53,8 @@ MAX_TRIES_TRANSIENT = 2  # first try + one retry on 408 / 5xx / connection error
 ALLOWED_ROLES = ("user", "assistant")
 THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
 THINK_OPEN = "<think>"
+THINK_CLOSE = "</think>"
+STREAM_OPTIONS = {"include_usage": True}  # token counts arrive in a last chunk; None = do not send stream_options
 PING_SYSTEM = "You are a test."
 PING_USER = "Reply with exactly: OK"
 PING_PREVIEW_CHARS = 40
@@ -62,6 +67,17 @@ _clients: dict[str, openai.OpenAI] = {}
 _blocked_until: dict[tuple[str, str], float] = {}  # (provider, model) -> unix time
 _skip_logged: set[str] = set()
 _last_nvidia_call = 0.0  # time.monotonic() of the last nvidia request
+
+
+@dataclass(frozen=True)
+class StreamReset:
+    """Yielded by stream_complete(): the text yielded so far failed (reason) and must be taken off the screen."""
+
+    reason: str
+
+
+class FirstTextTimeout(Exception):
+    """A stream sent no answer text (only reasoning, or nothing) within the request timeout."""
 
 
 def _load_env() -> None:
@@ -149,6 +165,23 @@ def _strip_reasoning(message) -> tuple[str, str | None]:
     return content.strip(), source
 
 
+def _require_key(provider: str) -> str:
+    api_key = _api_key(provider)
+    if api_key is None:
+        raise RuntimeError(f"{PROVIDERS[provider][1]} not set")
+    return api_key
+
+
+def _build_request(model: str, system: str, messages: list[dict], max_tokens: int, timeout_seconds: float) -> dict:
+    return {
+        **MODEL_PARAMS.get(model, {}),
+        "model": model,
+        "messages": [{"role": "system", "content": system}, *messages],
+        "max_tokens": max_tokens,
+        "timeout": timeout_seconds,  # per request; overrides the client's default
+    }
+
+
 def _call_model_detailed(
     provider: str,
     model: str,
@@ -158,16 +191,8 @@ def _call_model_detailed(
     timeout_seconds: float = REQUEST_TIMEOUT_SECONDS,
 ) -> tuple[dict, str | None]:
     _check_messages(messages)
-    api_key = _api_key(provider)
-    if api_key is None:
-        raise RuntimeError(f"{PROVIDERS[provider][1]} not set")
-    request = {
-        **MODEL_PARAMS.get(model, {}),
-        "model": model,
-        "messages": [{"role": "system", "content": system}, *messages],
-        "max_tokens": max_tokens,
-        "timeout": timeout_seconds,  # per request; overrides the client's default
-    }
+    api_key = _require_key(provider)
+    request = _build_request(model, system, messages, max_tokens, timeout_seconds)
     if provider == "nvidia":
         _wait_for_nvidia_slot()
     started = time.perf_counter()
@@ -211,16 +236,28 @@ def _retry_after_seconds(error: openai.APIStatusError) -> float:
         return RATE_LIMIT_COOLDOWN_SECONDS
 
 
-def _log_attempt(provider: str, model: str, status: str, latency_ms: float, result: dict | None = None) -> None:
-    log.info(
-        "provider=%s model=%s status=%s latency_ms=%.0f input_tokens=%s output_tokens=%s",
+def _log_attempt(
+    provider: str,
+    model: str,
+    status: str,
+    latency_ms: float,
+    result: dict | None = None,
+    ttft_ms: float | None = None,
+) -> None:
+    """One line per request: provider, model, status, latency, tokens; streams add time to first text."""
+    line = "provider=%s model=%s status=%s latency_ms=%.0f input_tokens=%s output_tokens=%s"
+    values = [
         provider,
         model,
         status,
         latency_ms,
         result["input_tokens"] if result else None,
         result["output_tokens"] if result else None,
-    )
+    ]
+    if ttft_ms is not None:
+        line += " ttft_ms=%.0f"
+        values.append(ttft_ms)
+    log.info(line, *values)
 
 
 def _builtin_invalid_reason(result: dict) -> str | None:
@@ -231,53 +268,90 @@ def _builtin_invalid_reason(result: dict) -> str | None:
     return None
 
 
+def _handle_error(provider: str, model: str, error: Exception, started: float) -> tuple[str, bool]:
+    """Log a failed request and set any cooldown. Return (failure reason, worth one retry on this model)."""
+    latency_ms = (time.perf_counter() - started) * MS_PER_SECOND
+    if isinstance(error, openai.APIStatusError):
+        status = error.status_code
+        _log_attempt(provider, model, str(status), latency_ms)
+        if status == 429:
+            _blocked_until[(provider, model)] = time.time() + _retry_after_seconds(error)
+            return "429", False
+        if status in RETIRED_STATUSES:
+            _blocked_until[(provider, model)] = time.time() + RETIRED_COOLDOWN_SECONDS
+            return f"{status}_retired", False
+        if status in BAD_KEY_STATUSES:
+            _blocked_until[(provider, model)] = time.time() + BAD_KEY_COOLDOWN_SECONDS
+            return f"{status}_bad_key", False
+        if status == TIMEOUT_STATUS or status >= SERVER_ERROR_MIN:
+            return str(status), True
+        return str(status), False  # other 4xx: skip for this call only
+    if isinstance(error, openai.APIConnectionError):  # APITimeoutError is a subclass: reported as "timeout"
+        _log_attempt(provider, model, type(error).__name__, latency_ms)
+        return ("timeout" if isinstance(error, openai.APITimeoutError) else "connection_error"), True
+    if isinstance(error, FirstTextTimeout):
+        _log_attempt(provider, model, "first_text_timeout", latency_ms)
+        return "timeout", True
+    if isinstance(error, openai.APIError):  # an error event inside a stream
+        _log_attempt(provider, model, type(error).__name__, latency_ms)
+        return "stream_error", False
+    if isinstance(error, ValueError):
+        _log_attempt(provider, model, "no_choices", latency_ms)
+        return "no_choices", False
+    raise error
+
+
+def _accept(provider: str, model: str, result: dict, validate, ttft_ms: float | None = None) -> str:
+    """Run the built-in checks (empty, cut off) and validate() on a finished answer and log the attempt.
+    Return "ok" or the failure reason."""
+    invalid = _builtin_invalid_reason(result)
+    if invalid:
+        _log_attempt(provider, model, invalid, result["latency_ms"], result, ttft_ms)
+        return invalid
+    if validate is not None:
+        try:
+            validate(result["content"])
+        except Exception as error:  # validate() rejects by raising anything
+            _log_attempt(provider, model, "validate_failed", result["latency_ms"], result, ttft_ms)
+            return f"validate_failed({type(error).__name__})"
+    _log_attempt(provider, model, "ok", result["latency_ms"], result, ttft_ms)
+    return "ok"
+
+
 def _try_model(provider, model, system, messages, max_tokens, validate, timeout_seconds) -> tuple[dict | None, str]:
     """Return (result, "ok") on success or (None, failure reason)."""
     for attempt in range(1, MAX_TRIES_TRANSIENT + 1):
         started = time.perf_counter()
         try:
             result = call_model(provider, model, system, messages, max_tokens, timeout_seconds)
-        except openai.APIStatusError as error:
-            status = error.status_code
-            _log_attempt(provider, model, str(status), (time.perf_counter() - started) * MS_PER_SECOND)
-            if status == 429:
-                _blocked_until[(provider, model)] = time.time() + _retry_after_seconds(error)
-                return None, "429"
-            if status in RETIRED_STATUSES:
-                _blocked_until[(provider, model)] = time.time() + RETIRED_COOLDOWN_SECONDS
-                return None, f"{status}_retired"
-            if status in BAD_KEY_STATUSES:
-                _blocked_until[(provider, model)] = time.time() + BAD_KEY_COOLDOWN_SECONDS
-                return None, f"{status}_bad_key"
-            if status == TIMEOUT_STATUS or status >= SERVER_ERROR_MIN:
-                if attempt < MAX_TRIES_TRANSIENT:
-                    time.sleep(random.uniform(*RETRY_JITTER_SECONDS))
-                    continue
-                return None, str(status)
-            return None, str(status)  # other 4xx: skip for this call only
-        except openai.APIConnectionError as error:  # APITimeoutError is a subclass: reported as "timeout"
-            _log_attempt(provider, model, type(error).__name__, (time.perf_counter() - started) * MS_PER_SECOND)
-            if attempt < MAX_TRIES_TRANSIENT:
+        except (openai.APIStatusError, openai.APIConnectionError, ValueError) as error:
+            reason, retry = _handle_error(provider, model, error, started)
+            if retry and attempt < MAX_TRIES_TRANSIENT:
                 time.sleep(random.uniform(*RETRY_JITTER_SECONDS))
                 continue
-            return None, "timeout" if isinstance(error, openai.APITimeoutError) else "connection_error"
-        except ValueError:
-            _log_attempt(provider, model, "no_choices", (time.perf_counter() - started) * MS_PER_SECOND)
-            return None, "no_choices"
-
-        invalid = _builtin_invalid_reason(result)
-        if invalid:
-            _log_attempt(provider, model, invalid, result["latency_ms"], result)
-            return None, invalid
-        if validate is not None:
-            try:
-                validate(result["content"])
-            except Exception as error:  # validate() rejects by raising anything
-                _log_attempt(provider, model, "validate_failed", result["latency_ms"], result)
-                return None, f"validate_failed({type(error).__name__})"
-        _log_attempt(provider, model, "ok", result["latency_ms"], result)
-        return result, "ok"
+            return None, reason
+        status = _accept(provider, model, result, validate)
+        return (result, status) if status == "ok" else (None, status)
     raise AssertionError("unreachable")
+
+
+def _usable_chain(messages: list[dict], chain: list[tuple[str, str]] | None) -> list[tuple[str, str]]:
+    """Check the messages and the chain; return the chain models whose provider has a key."""
+    _check_messages(messages)
+    if chain is None:
+        chain = get_chain()
+    else:
+        unknown = [provider for provider, _ in chain if provider not in PROVIDERS]
+        if not chain or unknown:
+            raise ValueError(f"chain must list (provider, model) pairs with known providers, got {chain!r}")
+    usable = [(provider, model) for provider, model in chain if _api_key(provider)]
+    if not usable:
+        raise RuntimeError("no LLM configured: set NVIDIA_API_KEY and/or GEMINI_API_KEY in .env")
+    return usable
+
+
+def _cooling_down(provider: str, model: str) -> bool:
+    return _blocked_until.get((provider, model), 0) > time.time()
 
 
 def complete(
@@ -293,24 +367,191 @@ def complete(
     chain: (provider, model) pairs to use instead of get_chain() (LLM_CHAIN or DEFAULT_CHAIN).
     timeout_seconds: per-request timeout for each attempt (the eval judges need longer than the app).
     """
-    _check_messages(messages)
-    if chain is None:
-        chain = get_chain()
-    else:
-        unknown = [provider for provider, _ in chain if provider not in PROVIDERS]
-        if not chain or unknown:
-            raise ValueError(f"chain must list (provider, model) pairs with known providers, got {chain!r}")
-    usable = [(provider, model) for provider, model in chain if _api_key(provider)]
-    if not usable:
-        raise RuntimeError("no LLM configured: set NVIDIA_API_KEY and/or GEMINI_API_KEY in .env")
     errors: list[str] = []
-    for provider, model in usable:
-        if _blocked_until.get((provider, model), 0) > time.time():
+    for provider, model in _usable_chain(messages, chain):
+        if _cooling_down(provider, model):
             errors.append(f"{provider}:{model}=cooldown")
             continue
         result, reason = _try_model(provider, model, system, messages, max_tokens, validate, timeout_seconds)
         if result is not None:
             return {**result, "attempts": errors}
+        errors.append(f"{provider}:{model}={reason}")
+    raise RuntimeError("All models failed: " + ", ".join(errors))
+
+
+# ---------- streaming ----------
+
+
+def _partial_tag_length(text: str, tag: str) -> int:
+    """Length of the longest end of text that is the start of tag (a tag split across stream chunks)."""
+    for length in range(min(len(text), len(tag) - 1), 0, -1):
+        if text.endswith(tag[:length]):
+            return length
+    return 0
+
+
+class _ThinkFilter:
+    """Removes <think>...</think> from streamed content, also when a tag is split across chunks. An unclosed
+    <think> hides everything after it, as _strip_reasoning() does."""
+
+    def __init__(self) -> None:
+        self.inside = False
+        self.pending = ""
+        self.seen = False
+
+    def feed(self, text: str) -> str:
+        self.pending += text
+        visible = []
+        while True:
+            tag = THINK_CLOSE if self.inside else THINK_OPEN
+            index = self.pending.find(tag)
+            if index >= 0:
+                if not self.inside:
+                    visible.append(self.pending[:index])
+                    self.seen = True
+                self.pending = self.pending[index + len(tag) :]
+                self.inside = not self.inside
+                continue
+            cut = len(self.pending) - _partial_tag_length(self.pending, tag)
+            if not self.inside:
+                visible.append(self.pending[:cut])
+            self.pending = self.pending[cut:]
+            return "".join(visible)
+
+    def flush(self) -> str:
+        """The held-back text at the end of the stream ("" inside an unclosed <think>)."""
+        text = "" if self.inside else self.pending
+        self.pending = ""
+        return text
+
+
+def _close(stream) -> None:
+    close = getattr(stream, "close", None)
+    if close is not None:
+        close()
+
+
+def _stream_once(provider, model, system, messages, max_tokens, timeout_seconds, state: dict):
+    """One streamed request: yields answer text only (never reasoning), returns the result dict of
+    call_model() plus "ttft_ms". Sets state["text_sent"] once text has been yielded. Raises like call_model(),
+    and FirstTextTimeout when no answer text arrives within timeout_seconds."""
+    api_key = _require_key(provider)
+    request = _build_request(model, system, messages, max_tokens, timeout_seconds)
+    request["stream"] = True
+    if STREAM_OPTIONS:
+        request["stream_options"] = STREAM_OPTIONS
+    if provider == "nvidia":
+        _wait_for_nvidia_slot()
+    started = time.perf_counter()
+    stream = _client(provider, api_key).chat.completions.create(**request)
+    think = _ThinkFilter()
+    parts: list[str] = []
+    ttft_ms = finish_reason = usage = None
+    saw_choice = reasoning_field = False
+    try:
+        for chunk in stream:
+            usage = getattr(chunk, "usage", None) or usage
+            visible = ""
+            if chunk.choices:
+                saw_choice = True
+                choice = chunk.choices[0]
+                delta = choice.delta
+                if delta is not None:
+                    if getattr(delta, "reasoning_content", None) or getattr(delta, "reasoning", None):
+                        reasoning_field = True  # separate reasoning field: never yielded
+                    visible = think.feed(delta.content or "")
+                finish_reason = choice.finish_reason or finish_reason
+            if not parts:
+                visible = visible.lstrip()
+            if visible:
+                if ttft_ms is None:
+                    ttft_ms = (time.perf_counter() - started) * MS_PER_SECOND
+                state["text_sent"] = True
+                parts.append(visible)
+                yield visible
+            elif ttft_ms is None and time.perf_counter() - started > timeout_seconds:
+                raise FirstTextTimeout(f"no answer text after {timeout_seconds} s")
+        tail = think.flush()
+        if not parts:
+            tail = tail.lstrip()
+        if tail:
+            if ttft_ms is None:
+                ttft_ms = (time.perf_counter() - started) * MS_PER_SECOND
+            state["text_sent"] = True
+            parts.append(tail)
+            yield tail
+    finally:
+        _close(stream)  # also when the caller stops reading early
+    if not saw_choice:
+        raise ValueError("no choices")
+    return {
+        "content": "".join(parts).strip(),
+        "reasoning_present": reasoning_field or think.seen,
+        "finish_reason": finish_reason,
+        "provider": provider,
+        "model": model,
+        "input_tokens": getattr(usage, "prompt_tokens", None),
+        "output_tokens": getattr(usage, "completion_tokens", None),
+        "latency_ms": (time.perf_counter() - started) * MS_PER_SECOND,
+        "ttft_ms": ttft_ms,
+    }
+
+
+def _stream_try_model(provider, model, system, messages, max_tokens, validate, timeout_seconds):
+    """Like _try_model(), streaming: yields text and StreamReset, returns (result, "ok") or (None, reason).
+
+    Before the first text token, failures are handled exactly as in _try_model() (one retry on timeouts, 5xx
+    and connection errors; cooldowns) and nothing is shown. After it, this model is never retried: a broken
+    stream or a failed check yields StreamReset(reason) and the caller moves on to the next model."""
+    for attempt in range(1, MAX_TRIES_TRANSIENT + 1):
+        started = time.perf_counter()
+        state = {"text_sent": False}
+        try:
+            result = yield from _stream_once(provider, model, system, messages, max_tokens, timeout_seconds, state)
+        except (openai.APIError, FirstTextTimeout, ValueError) as error:
+            reason, retry = _handle_error(provider, model, error, started)
+            if state["text_sent"]:
+                yield StreamReset(reason)
+                return None, reason
+            if retry and attempt < MAX_TRIES_TRANSIENT:
+                time.sleep(random.uniform(*RETRY_JITTER_SECONDS))
+                continue
+            return None, reason
+        status = _accept(provider, model, result, validate, result["ttft_ms"])
+        if status == "ok":
+            return result, status
+        if state["text_sent"]:
+            yield StreamReset(status)
+        return None, status
+    raise AssertionError("unreachable")
+
+
+def stream_complete(
+    system: str,
+    messages: list[dict],
+    validate=None,
+    max_tokens: int = MAX_TOKENS,
+    chain: list[tuple[str, str]] | None = None,
+    timeout_seconds: float = REQUEST_TIMEOUT_SECONDS,
+):
+    """complete(), streamed. Yields, in order:
+    - str: a piece of answer text (reasoning, in reasoning fields or <think> blocks, is never yielded);
+    - StreamReset(reason): the text yielded so far failed (broken stream, empty, cut off, or validate()
+      rejected it): discard it; the next model's text follows;
+    - dict, last: the result of complete() plus "ttft_ms" (this model's time to first text).
+    Raises RuntimeError("All models failed: ...") like complete() (after a StreamReset if text was shown).
+    """
+    errors: list[str] = []
+    for provider, model in _usable_chain(messages, chain):
+        if _cooling_down(provider, model):
+            errors.append(f"{provider}:{model}=cooldown")
+            continue
+        result, reason = yield from _stream_try_model(
+            provider, model, system, messages, max_tokens, validate, timeout_seconds
+        )
+        if result is not None:
+            yield {**result, "attempts": errors}
+            return
         errors.append(f"{provider}:{model}={reason}")
     raise RuntimeError("All models failed: " + ", ".join(errors))
 

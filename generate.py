@@ -1,14 +1,24 @@
-"""Answer a question from retrieved chunks, with [n] citations."""
+"""Answer a question from retrieved chunks, with [n] citations.
+
+answer() returns the whole answer (the eval uses it); answer_stream() yields the text as it arrives.
+"""
 
 import argparse
 import logging
+import os
 import re
 import time
+from types import SimpleNamespace
 
+import httpx2
+import openai
+from openai.types.chat import ChatCompletionChunk
+
+import llm
 from quality import guardrails
 from cache import get_cached_answer, store_answer
 from ingest import fetch_chunks, load_config, postgres_connect
-from llm import complete
+from llm import StreamReset, complete, stream_complete
 from retrieve import retrieve
 
 REFUSAL = "Not in the IRCC docs I have."
@@ -58,6 +68,29 @@ NUMBER_RE = re.compile(r"\d+")
 URL_RE = re.compile(r"https?://\S+")
 URL_TRAILING_CHARS = ").,;]"
 MS_PER_SECOND = 1000
+# generate.py --self-check: scripted fake streams (no network, Postgres, Qdrant or GPU)
+SELF_CHECK_PROVIDER = "google"  # not nvidia: no request pacing sleep
+SELF_CHECK_KEY = "self-check-not-a-key"
+SELF_CHECK_QUESTION = "How do I renew my study permit?"
+SELF_CHECK_SECRET = "SECRET-REASONING"
+SELF_CHECK_INPUT_TOKENS = 11
+SELF_CHECK_OUTPUT_TOKENS = 7
+SELF_CHECK_URL = "http://self-check.invalid"
+SELF_CHECK_GOOD = ["Renew it online ", "before it expires [1]."]
+SELF_CHECK_BAD = ["Renew it at the office ", "[7]."]  # document 7 does not exist
+SELF_CHECK_LEAK_CHARS = 200
+SELF_CHECK_CHUNKS = [
+    {
+        "chunk_id": f"self-check-{n}",
+        "url": f"https://self-check-{n}.invalid/page.html",
+        "title": f"Self-check page {n}",
+        "section": "Section",
+        "last_modified": "2026-01-01",
+        "text": "Self-check text.",
+        "parent_text": "Self-check text.",
+    }
+    for n in (1, 2)
+]
 
 log = logging.getLogger("generate")
 
@@ -207,11 +240,24 @@ def answer(
     history: earlier messages of this chat ({"role", "content"}), oldest first. None or [] = no rewrite.
     The result has "guardrail" (None or {"name", "action"}) and "redactions" (kinds, never values).
     """
+    started = time.perf_counter()
+    prepared = _prepare(query, history, started)
+    if prepared["blocked_result"] is not None:
+        result = prepared["blocked_result"]
+    else:
+        result = _answer_standalone(prepared["query"], chunks, use_cache, started)
+        _add_rewrite(result, prepared)
+    return _finish(result, prepared)
+
+
+def _prepare(query: str, history: list[dict] | None, started: float) -> dict:
+    """Input guardrails, then the follow-up rewrite (redacted again). Returns {"screen", "redactions",
+    "blocked_result" (the fixed-message result, or None), and when not blocked "query" (standalone) and
+    "rewrite_ms"}."""
     if not query or not query.strip():
         raise ValueError("query is empty")
-    started = time.perf_counter()
     screen = guardrails.check_question(query, history or [])
-    redactions = screen["redactions"]
+    prepared = {"screen": screen, "redactions": screen["redactions"], "blocked_result": None}
     if screen["blocked"]:
         blocked = screen["blocked"]
         result = _message_result(
@@ -220,37 +266,48 @@ def answer(
         result["standalone_query"] = screen["question"]
         result["timings_ms"]["rewrite"] = None
         result["timings_ms"]["total"] = (time.perf_counter() - started) * MS_PER_SECOND
-    else:
-        step = time.perf_counter()
-        query = condense_question(screen["history"], screen["question"])
-        # The rewrite saw only redacted text; redacting it again keeps the cache key clean whatever it returns.
-        query, more = guardrails.redact(query)
-        redactions += [kind for kind in more if kind not in redactions]
-        rewrite_ms = (time.perf_counter() - step) * MS_PER_SECOND
-        result = _answer_standalone(query, chunks, use_cache, started)
-        result["standalone_query"] = query
-        result["timings_ms"]["rewrite"] = rewrite_ms
-        if result["guardrail"] is None and redactions:
-            result["guardrail"] = {"name": "personal_info", "action": guardrails.REDACTED}
-    result["timings_ms"]["scope_check"] = screen["scope_ms"]
-    result["redactions"] = redactions
+        prepared["blocked_result"] = result
+        return prepared
+    step = time.perf_counter()
+    standalone = condense_question(screen["history"], screen["question"])
+    # The rewrite saw only redacted text; redacting it again keeps the cache key clean whatever it returns.
+    standalone, more = guardrails.redact(standalone)
+    prepared["redactions"] += [kind for kind in more if kind not in prepared["redactions"]]
+    prepared["query"] = standalone
+    prepared["rewrite_ms"] = (time.perf_counter() - step) * MS_PER_SECOND
+    return prepared
+
+
+def _add_rewrite(result: dict, prepared: dict) -> None:
+    result["standalone_query"] = prepared["query"]
+    result["timings_ms"]["rewrite"] = prepared["rewrite_ms"]
+    if result["guardrail"] is None and prepared["redactions"]:
+        result["guardrail"] = {"name": "personal_info", "action": guardrails.REDACTED}
+
+
+def _finish(result: dict, prepared: dict) -> dict:
+    result["timings_ms"]["scope_check"] = prepared["screen"]["scope_ms"]
+    result["redactions"] = prepared["redactions"]
     return result
 
 
-def _answer_standalone(query: str, chunks: list[dict] | None, use_cache: bool, started: float) -> dict:
-    """Cache lookup, retrieval and generation for a standalone question (also the cache key)."""
-    cache_info = None
+def _lookup(query: str, chunks: list[dict] | None, use_cache: bool, started: float) -> dict:
+    """Cache lookup for a standalone question. Returns {"cached" (a whole cached answer, or None), "chunks"
+    (given, from the cache, or None), "cache_info", "cacheable"}."""
     # Only answers built on our own retrieval are cached; chunks passed in by a caller are not.
-    cacheable = use_cache and chunks is None
-    if cacheable:
+    lookup = {"cached": None, "chunks": chunks, "cache_info": None, "cacheable": use_cache and chunks is None}
+    if lookup["cacheable"]:
         hit = get_cached_answer(query)
         if hit and hit["kind"] == "answer":
-            return _from_cache(query, hit, started)
-        if hit and hit["kind"] == "chunks":
-            chunks = _fetch_cached_chunks(hit["chunks_used"])
-            if chunks is not None:
-                cache_info = {"kind": "chunks", "similarity": hit["similarity"]}
+            lookup["cached"] = _from_cache(query, hit, started)
+        elif hit and hit["kind"] == "chunks":
+            lookup["chunks"] = _fetch_cached_chunks(hit["chunks_used"])
+            if lookup["chunks"] is not None:
+                lookup["cache_info"] = {"kind": "chunks", "similarity": hit["similarity"]}
+    return lookup
 
+
+def _retrieve_if_needed(query: str, chunks: list[dict] | None) -> tuple[list[dict], float | None]:
     retrieve_ms = None
     if chunks is None:
         step = time.perf_counter()
@@ -258,12 +315,27 @@ def _answer_standalone(query: str, chunks: list[dict] | None, use_cache: bool, s
         retrieve_ms = (time.perf_counter() - step) * MS_PER_SECOND
     if not chunks:
         raise ValueError("no chunks to answer from")
-    result = _generate(query, chunks)
+    return chunks, retrieve_ms
+
+
+def _store(query: str, result: dict, lookup: dict, retrieve_ms: float | None, started: float) -> None:
+    """Fill the retrieval and total timings and the cache info; store the answer if cacheable (cache.py keeps
+    only clean answers)."""
     result["timings_ms"]["retrieve"] = retrieve_ms
     result["timings_ms"]["total"] = (time.perf_counter() - started) * MS_PER_SECOND
-    result["cache"] = cache_info
-    if cacheable:
+    result["cache"] = lookup["cache_info"]
+    if lookup["cacheable"]:
         store_answer(query, result)
+
+
+def _answer_standalone(query: str, chunks: list[dict] | None, use_cache: bool, started: float) -> dict:
+    """Cache lookup, retrieval and generation for a standalone question (also the cache key)."""
+    lookup = _lookup(query, chunks, use_cache, started)
+    if lookup["cached"] is not None:
+        return lookup["cached"]
+    chunks, retrieve_ms = _retrieve_if_needed(query, lookup["chunks"])
+    result = _generate(query, chunks)
+    _store(query, result, lookup, retrieve_ms, started)
     return result
 
 
@@ -282,10 +354,9 @@ def check_text(text: str, chunks: list[dict]) -> dict:
     }
 
 
-def _generate(query: str, chunks: list[dict]) -> dict:
-    """Ask the LLM chain about these chunks, check the citations (citation_retry: a model whose answer is not
-    sourced is skipped for the next one) and check for a prompt leak."""
-    rejected: list[str] = []  # citation problems of model answers that were skipped
+def _citation_validator(chunks: list[dict], rejected: list[str]):
+    """validate() for the LLM chain (citation_retry), or None when that switch is off. Each rejected answer's
+    problem is appended to rejected."""
 
     def validate(text: str) -> None:
         checked = check_text(text, chunks)
@@ -296,24 +367,60 @@ def _generate(query: str, chunks: list[dict]) -> dict:
             rejected.append(problem)
             raise ValueError(problem)
 
+    return validate if guardrails.enabled("citation_retry") else None
+
+
+def _no_sourced_answer(query: str, chunks: list[dict], error: RuntimeError, step: float) -> dict:
+    """Models answered, but none with a sourced answer: the fixed message (citation_retry, replaced)."""
+    replaced = _message_result(
+        query,
+        guardrails.NO_SOURCED_ANSWER_MESSAGE,
+        guardrails.outcome("citation_retry", guardrails.REPLACED),
+    )
+    replaced["chunks_used"] = [chunk["chunk_id"] for chunk in chunks]
+    replaced["attempts"] = str(error).removeprefix("All models failed: ").split(", ")
+    replaced["timings_ms"]["llm"] = (time.perf_counter() - step) * MS_PER_SECOND
+    return replaced
+
+
+def _generate(query: str, chunks: list[dict]) -> dict:
+    """Ask the LLM chain about these chunks, check the citations (citation_retry: a model whose answer is not
+    sourced is skipped for the next one) and check for a prompt leak."""
+    rejected: list[str] = []  # citation problems of model answers that were skipped
     messages = [{"role": "user", "content": build_user_message(query, chunks)}]
     step = time.perf_counter()
     try:
-        result = complete(SYSTEM, messages, validate=validate if guardrails.enabled("citation_retry") else None)
+        result = complete(SYSTEM, messages, validate=_citation_validator(chunks, rejected))
     except RuntimeError as error:
         if not rejected:  # no model answered at all: the caller reports the outage
             raise
-        replaced = _message_result(
-            query,
-            guardrails.NO_SOURCED_ANSWER_MESSAGE,
-            guardrails.outcome("citation_retry", guardrails.REPLACED),
-        )
-        replaced["chunks_used"] = [chunk["chunk_id"] for chunk in chunks]
-        replaced["attempts"] = str(error).removeprefix("All models failed: ").split(", ")
-        replaced["timings_ms"]["llm"] = (time.perf_counter() - step) * MS_PER_SECOND
-        return replaced
-    llm_ms = (time.perf_counter() - step) * MS_PER_SECOND
+        return _no_sourced_answer(query, chunks, error, step)
+    return _checked_result(query, chunks, result, (time.perf_counter() - step) * MS_PER_SECOND)
 
+
+def _generate_stream(query: str, chunks: list[dict]):
+    """_generate(), streamed: yields the text pieces and StreamReset events of llm.stream_complete(), then the
+    result dict (the checked answer, or the citation_retry fixed message)."""
+    rejected: list[str] = []
+    messages = [{"role": "user", "content": build_user_message(query, chunks)}]
+    step = time.perf_counter()
+    result = None
+    try:
+        for event in stream_complete(SYSTEM, messages, validate=_citation_validator(chunks, rejected)):
+            if isinstance(event, dict):
+                result = event
+            else:
+                yield event
+    except RuntimeError as error:
+        if not rejected:  # no model answered at all: the caller reports the outage
+            raise
+        yield _no_sourced_answer(query, chunks, error, step)
+        return
+    yield _checked_result(query, chunks, result, (time.perf_counter() - step) * MS_PER_SECOND)
+
+
+def _checked_result(query: str, chunks: list[dict], result: dict, llm_ms: float) -> dict:
+    """The answer dict for an LLM result, with its citations; a prompt leak replaces it with a fixed message."""
     text = result["content"]
     checked = check_text(text, chunks)
     generated = {
@@ -357,17 +464,318 @@ def _generate(query: str, chunks: list[dict]) -> dict:
     return generated
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Answer one question from the IRCC docs, with citations")
-    parser.add_argument("question")
-    parser.add_argument("--no-cache", action="store_true", help="skip the cache lookup and do not store the answer")
-    args = parser.parse_args()
-    if not args.question.strip():
-        raise SystemExit(r'usage: .venv-gpu\Scripts\python.exe generate.py "question" [--no-cache]')
-    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
-    logging.getLogger("cache").setLevel(logging.INFO)  # shows the best similarity on a miss
-    result = answer(args.question, use_cache=not args.no_cache)
-    print(f"cache: {'off' if args.no_cache else result['cache']}")
+def answer_stream(
+    query: str, history: list[dict] | None = None, chunks: list[dict] | None = None, use_cache: bool = True
+):
+    """answer(), streamed: the same guardrails, rewrite, cache, retrieval, checks and cache rule, in the same
+    order. Yields:
+    - str: a piece of answer text, to append to what is shown;
+    - StreamReset(reason): the text shown so far failed (empty, cut off, unsourced, broken stream); clear it.
+      The next model's text follows, or nothing if no model is left;
+    - dict, last: the result, as answer() returns it, plus timings_ms["first_text"] (ms from the call to the
+      first text piece, None if none) and "stream": {"resets", "replaced"}. result["answer"] is the final
+      text: show it in place of the streamed text. "replaced" is True when text is still shown and differs
+      from it (a prompt leak, or no model gave a sourced answer).
+    A blocked question or a cache hit yields only the result dict. Errors propagate as in answer().
+    """
+    started = time.perf_counter()
+    shown: list[str] = []
+    first_text_ms = None
+    resets = 0
+    for event in _answer_stream_events(query, history, chunks, use_cache, started):
+        if isinstance(event, str):
+            if first_text_ms is None:
+                first_text_ms = (time.perf_counter() - started) * MS_PER_SECOND
+            shown.append(event)
+        elif isinstance(event, StreamReset):
+            resets += 1
+            shown.clear()
+        else:
+            event["timings_ms"]["first_text"] = first_text_ms
+            still_shown = "".join(shown).strip()
+            event["stream"] = {"resets": resets, "replaced": bool(still_shown) and still_shown != event["answer"]}
+        yield event
+
+
+def _answer_stream_events(query: str, history: list[dict] | None, chunks: list[dict] | None, use_cache: bool, started):
+    """The steps of answer(), as events: str pieces, StreamReset, then the result dict."""
+    prepared = _prepare(query, history, started)
+    if prepared["blocked_result"] is not None:
+        yield _finish(prepared["blocked_result"], prepared)
+        return
+    standalone = prepared["query"]
+    lookup = _lookup(standalone, chunks, use_cache, started)
+    result = lookup["cached"]
+    if result is None:
+        chunks, retrieve_ms = _retrieve_if_needed(standalone, lookup["chunks"])
+        for event in _generate_stream(standalone, chunks):
+            if isinstance(event, dict):
+                result = event
+            else:
+                yield event
+        _store(standalone, result, lookup, retrieve_ms, started)
+    _add_rewrite(result, prepared)
+    yield _finish(result, prepared)
+
+
+# ---------- --self-check: scripted fake streams through the real llm.py and generate.py code ----------
+# No network, Postgres, Qdrant or GPU: chunks are given, the cache and the scope check (an LLM call) are off,
+# .env is never read, and a fake client replaces the provider's.
+
+
+def _fake_chunk(content: str | None = None, reasoning: str | None = None, finish: str | None = None) -> dict:
+    delta = {"role": "assistant", "content": content}
+    if reasoning is not None:
+        delta["reasoning_content"] = reasoning
+    choice = {"index": 0, "delta": delta, "finish_reason": finish}
+    return {"id": "fake", "object": "chat.completion.chunk", "created": 0, "model": "fake", "choices": [choice]}
+
+
+def _fake_usage_chunk() -> dict:
+    usage = {
+        "prompt_tokens": SELF_CHECK_INPUT_TOKENS,
+        "completion_tokens": SELF_CHECK_OUTPUT_TOKENS,
+        "total_tokens": SELF_CHECK_INPUT_TOKENS + SELF_CHECK_OUTPUT_TOKENS,
+    }
+    return {"id": "fake", "object": "chat.completion.chunk", "created": 0, "model": "fake", "choices": [], "usage": usage}
+
+
+def _fake_stream(pieces: list[str], finish: str = "stop") -> list:
+    """Reasoning first (a reasoning field, then <think> tags split across chunks), the pieces, the finish
+    reason, then a usage-only chunk."""
+    return [
+        _fake_chunk(reasoning=SELF_CHECK_SECRET),
+        _fake_chunk(content="<thi"),
+        _fake_chunk(content=f"nk>{SELF_CHECK_SECRET}</th"),
+        _fake_chunk(content="ink>\n\n"),
+        *[_fake_chunk(content=piece) for piece in pieces],
+        _fake_chunk(finish=finish),
+        _fake_usage_chunk(),
+    ]
+
+
+def _connection_error() -> Exception:
+    return openai.APIConnectionError(request=httpx2.Request("POST", SELF_CHECK_URL))
+
+
+def _rate_limit_error() -> Exception:
+    request = httpx2.Request("POST", SELF_CHECK_URL)
+    return openai.RateLimitError("rate limited", response=httpx2.Response(429, request=request), body=None)
+
+
+def _stream_error_event() -> Exception:
+    return openai.APIError("error event in the stream", request=httpx2.Request("POST", SELF_CHECK_URL), body=None)
+
+
+class _FakeCompletions:
+    """chat.completions.create(stream=True) that plays one script per call, by model. A script is an
+    exception (raised by create) or a list of chunk dicts and exceptions (raised mid-stream)."""
+
+    def __init__(self, scripts: dict[str, list]) -> None:
+        self.scripts = scripts
+        self.calls: dict[str, int] = {}
+
+    def create(self, **request):
+        if request.get("stream") is not True:
+            raise AssertionError("the streaming path must send stream=True")
+        model = request["model"]
+        self.calls[model] = self.calls.get(model, 0) + 1
+        script = self.scripts[model][self.calls[model] - 1]
+        if isinstance(script, Exception):
+            raise script
+        return self._play(script)
+
+    @staticmethod
+    def _play(script: list):
+        for item in script:
+            if isinstance(item, Exception):
+                raise item
+            yield ChatCompletionChunk.model_validate(item)
+
+
+def _run_fake(scripts: dict[str, list], question: str = SELF_CHECK_QUESTION) -> dict:
+    """answer_stream() with the fake models (chain in script order). Returns what the caller saw."""
+    completions = _FakeCompletions(scripts)
+    llm._env_loaded = True  # never read .env here
+    os.environ[llm.PROVIDERS[SELF_CHECK_PROVIDER][1]] = SELF_CHECK_KEY
+    os.environ[llm.CHAIN_ENV] = ",".join(f"{SELF_CHECK_PROVIDER}:{model}" for model in scripts) or "google:none"
+    llm._blocked_until.clear()
+    llm._clients[SELF_CHECK_PROVIDER] = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    events, error = [], None
+    try:
+        for event in answer_stream(question, chunks=SELF_CHECK_CHUNKS, use_cache=False):
+            events.append(event)
+    except RuntimeError as raised:
+        error = raised
+    shown: list[str] = []
+    for event in events:
+        if isinstance(event, StreamReset):
+            shown = []
+        elif isinstance(event, str):
+            shown.append(event)
+    return {
+        "streamed": "".join(event for event in events if isinstance(event, str)),
+        "resets": [event.reason for event in events if isinstance(event, StreamReset)],
+        "shown": "".join(shown),
+        "result": events[-1] if events and isinstance(events[-1], dict) else {},
+        "error": error,
+        "calls": completions.calls,
+        "events": len(events),
+    }
+
+
+def _problems(checks: list[tuple[bool, str]]) -> list[str]:
+    return [message for ok, message in checks if not ok]
+
+
+def _check_clean(run: dict) -> list[str]:
+    good = "".join(SELF_CHECK_GOOD)
+    result = run["result"]
+    return _problems([
+        (result.get("answer") == good, "answer is not the clean text"),
+        (run["streamed"] == good, "streamed pieces do not join to the answer"),
+        (not run["resets"], f"unexpected resets {run['resets']}"),
+        (result.get("guardrail") is None, "guardrail set on a clean answer"),
+        ([c["n"] for c in result.get("citations", [])] == [1], "citations are not [1]"),
+        (result.get("input_tokens") == SELF_CHECK_INPUT_TOKENS, "usage chunk not read"),
+        (result.get("timings_ms", {}).get("first_text") is not None, "no first_text timing"),
+        (result.get("stream") == {"resets": 0, "replaced": False}, f"stream {result.get('stream')}"),
+    ])
+
+
+def _check_no_reasoning(run: dict) -> list[str]:
+    seen = run["streamed"] + run["result"].get("answer", "")
+    return _problems([(marker not in seen, f"{marker!r} reached the caller") for marker in (SELF_CHECK_SECRET, "<th", "think>")])
+
+
+def _check_invalid_then_next(run: dict) -> list[str]:
+    good = "".join(SELF_CHECK_GOOD)
+    result = run["result"]
+    return _problems([
+        (run["resets"] == ["validate_failed(ValueError)"], f"resets {run['resets']}"),
+        (result.get("answer") == good and run["shown"] == good, "shown text is not the next model's answer"),
+        (result.get("attempts") == ["google:fake-bad=validate_failed(ValueError)"], f"attempts {result.get('attempts')}"),
+    ])
+
+
+def _check_invalid_replaced(run: dict) -> list[str]:
+    result = run["result"]
+    return _problems([
+        (result.get("answer") == guardrails.NO_SOURCED_ANSWER_MESSAGE, "answer not replaced by the fixed message"),
+        (result.get("guardrail") == guardrails.outcome("citation_retry", guardrails.REPLACED), "guardrail"),
+        (result.get("citations") == [], "citations kept"),
+        (run["resets"] == ["validate_failed(ValueError)"], f"resets {run['resets']}"),
+        (run["shown"] == "", "the invalid text is still shown"),
+    ])
+
+
+def _check_failover_before_text(run: dict) -> list[str]:
+    result = run["result"]
+    expected = ["google:fake-429=429", "google:fake-error-event=stream_error"]
+    return _problems([
+        (not run["resets"], "StreamReset although no text was shown"),
+        (result.get("answer") == "".join(SELF_CHECK_GOOD), "answer not from the third model"),
+        (result.get("attempts") == expected, f"attempts {result.get('attempts')}"),
+    ])
+
+
+def _check_no_failover_after_text(run: dict) -> list[str]:
+    good = "".join(SELF_CHECK_GOOD)
+    return _problems([
+        (run["resets"] == ["connection_error"], f"resets {run['resets']}"),
+        (run["calls"].get("fake-broken") == 1, "the broken model was retried after its text was shown"),
+        (run["result"].get("answer") == good and run["shown"] == good, "shown text is not the next model's answer"),
+    ])
+
+
+def _check_empty_and_cut(run: dict) -> list[str]:
+    expected = ["google:fake-empty=invalid_output(empty)", "google:fake-cut=invalid_output(length)"]
+    return _problems([
+        (run["result"].get("attempts") == expected, f"attempts {run['result'].get('attempts')}"),
+        (run["resets"] == ["invalid_output(length)"], f"resets {run['resets']} (only the cut-off one showed text)"),
+        (run["result"].get("answer") == "".join(SELF_CHECK_GOOD), "answer not from the last model"),
+    ])
+
+
+def _check_cut_everywhere(run: dict) -> list[str]:
+    return _problems([
+        (run["error"] is not None and "invalid_output(length)" in str(run["error"]), f"error {run['error']!r}"),
+        (run["resets"] == ["invalid_output(length)"], f"resets {run['resets']}"),
+    ])
+
+
+def _check_prompt_leak(run: dict) -> list[str]:
+    result = run["result"]
+    return _problems([
+        (result.get("answer") == guardrails.OUT_OF_SCOPE_MESSAGE, "leaked answer not replaced"),
+        (result.get("guardrail") == guardrails.outcome("prompt_leak", guardrails.REPLACED), "guardrail"),
+        (result.get("stream", {}).get("replaced") is True, "stream.replaced is not True"),
+    ])
+
+
+def _check_blocked(run: dict) -> list[str]:
+    return _problems([
+        (run["events"] == 1, "a blocked question yielded more than the result"),
+        (run["result"].get("guardrail") == guardrails.outcome("length", guardrails.BLOCKED), "not blocked by length"),
+        (not run["calls"], "an LLM was called"),
+    ])
+
+
+def _self_check_cases() -> list[tuple[str, dict, str, object]]:
+    """(name, scripts by model in chain order, question, check)."""
+    good, bad = _fake_stream(SELF_CHECK_GOOD), _fake_stream(SELF_CHECK_BAD)
+    q = SELF_CHECK_QUESTION
+    return [
+        ("clean stream passes", {"fake-good": [good]}, q, _check_clean),
+        ("reasoning never yielded", {"fake-good": [good]}, q, _check_no_reasoning),
+        ("invalid citation -> next model", {"fake-bad": [bad], "fake-good": [good]}, q, _check_invalid_then_next),
+        ("invalid citation -> fixed message", {"fake-bad": [bad]}, q, _check_invalid_replaced),
+        (
+            "failover before first text",
+            {
+                "fake-429": [_rate_limit_error()],
+                "fake-error-event": [[_fake_chunk(reasoning=SELF_CHECK_SECRET), _stream_error_event()]],
+                "fake-good": [good],
+            },
+            q,
+            _check_failover_before_text,
+        ),
+        (
+            "no silent failover after first text",
+            {"fake-broken": [[_fake_chunk(content="Renew it "), _connection_error()]], "fake-good": [good]},
+            q,
+            _check_no_failover_after_text,
+        ),
+        (
+            "empty / cut-off stream after the end",
+            {
+                "fake-empty": [[_fake_chunk(reasoning=SELF_CHECK_SECRET), _fake_chunk(finish="stop")]],
+                "fake-cut": [_fake_stream(["Renew it online befo"], finish="length")],
+                "fake-good": [good],
+            },
+            q,
+            _check_empty_and_cut,
+        ),
+        ("cut off on every model -> error", {"fake-cut": [_fake_stream(["Renew"], finish="length")]}, q, _check_cut_everywhere),
+        ("prompt leak -> fixed message", {"fake-leak": [_fake_stream([SYSTEM[:SELF_CHECK_LEAK_CHARS], " [1]"])]}, q, _check_prompt_leak),
+        ("blocked question: result only", {}, "x" * (guardrails.MAX_QUESTION_CHARS + 1), _check_blocked),
+    ]
+
+
+def self_check() -> int:
+    guardrails.configure({"scope_check"})  # the scope check is a real LLM call
+    cases = _self_check_cases()
+    failed = 0
+    for name, scripts, question, check in cases:
+        problems = check(_run_fake(scripts, question))
+        failed += bool(problems)
+        print(f"{'FAIL' if problems else 'PASS'}  {name}" + (f": {'; '.join(problems)}" if problems else ""))
+    print(f"{len(cases) - failed}/{len(cases)} passed")
+    return 1 if failed else 0
+
+
+def _print_result(result: dict, no_cache: bool) -> None:
+    print(f"cache: {'off' if no_cache else result['cache']}")
     print(f"question: {result['query']}")
     print(f"answer:\n{result['answer']}\n")
     print(f"refused: {result['refused']}")
@@ -383,6 +791,44 @@ def main() -> None:
     print(f"tokens: input={result['input_tokens']} output={result['output_tokens']}")
     timings = result["timings_ms"]
     print("timings (ms): " + ", ".join(f"{k}={'n/a' if v is None else f'{v:.0f}'}" for k, v in timings.items()))
+
+
+def _print_stream(question: str, no_cache: bool) -> None:
+    """Print the text as it arrives, then the checked result, whose answer is the one to keep."""
+    print("streaming:")
+    result = None
+    for event in answer_stream(question, use_cache=not no_cache):
+        if isinstance(event, str):
+            print(event, end="", flush=True)
+        elif isinstance(event, StreamReset):
+            print(f"\n[text above withdrawn: {event.reason}]", flush=True)
+        else:
+            result = event
+    print()
+    first_text = result["timings_ms"]["first_text"]
+    print(f"\ntime to first text (ms): {'n/a' if first_text is None else f'{first_text:.0f}'}")
+    print(f"stream: {result['stream']}")
+    _print_result(result, no_cache)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Answer one question from the IRCC docs, with citations")
+    parser.add_argument("question", nargs="?", default="")
+    parser.add_argument("--no-cache", action="store_true", help="skip the cache lookup and do not store the answer")
+    parser.add_argument("--stream", action="store_true", help="print the answer as it arrives, and time to first text")
+    parser.add_argument("--self-check", action="store_true", help="fake streams, no network: check the streaming path")
+    args = parser.parse_args()
+    if args.self_check:
+        logging.basicConfig(level=logging.CRITICAL)  # the scripted failures would log warnings
+        raise SystemExit(self_check())
+    if not args.question.strip():
+        raise SystemExit(r'usage: .venv-gpu\Scripts\python.exe generate.py "question" [--no-cache] [--stream]')
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    logging.getLogger("cache").setLevel(logging.INFO)  # shows the best similarity on a miss
+    if args.stream:
+        _print_stream(args.question, args.no_cache)
+    else:
+        _print_result(answer(args.question, use_cache=not args.no_cache), args.no_cache)
 
 
 if __name__ == "__main__":
