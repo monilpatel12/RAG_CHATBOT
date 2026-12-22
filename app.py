@@ -4,6 +4,7 @@ Chats live in the browser's sessionStorage."""
 import itertools
 import json
 import logging
+import os
 import threading
 import time
 import uuid
@@ -14,17 +15,25 @@ import streamlit as st
 
 from quality import guardrails
 import retrieve
-from generate import answer_stream
+from generate import TraceIdFilter, answer_stream
 from ingest import ServiceUnavailable
 from llm import AllModelsFailed, NoModelConfigured, StreamReset
 
 # Step logs in the terminal: model, timings, counts and guardrail names. Never the question or the answer.
-LOGGERS = ("retrieve", "guardrails", "cache", "ingest", "llm")
-logging.basicConfig(
-    level=logging.WARNING, format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S", force=True
-)
+# [abc123] is the question's trace id: every line one question causes carries it, also when sessions overlap.
+# APP_LOG_LEVEL=DEBUG adds the detail lines (Qdrant's top matches per search).
+LOGGERS = ("generate", "retrieve", "guardrails", "cache", "ingest", "llm")
+LOG_LEVEL_ENV = "APP_LOG_LEVEL"
+LOG_LEVELS = ("INFO", "DEBUG")
+LOG_FORMAT = "%(asctime)s [%(trace_id)s] %(name)s: %(message)s"
+log_level = os.environ.get(LOG_LEVEL_ENV, "INFO").strip().upper()
+if log_level not in LOG_LEVELS:
+    raise ValueError(f"{LOG_LEVEL_ENV} must be one of {', '.join(LOG_LEVELS)}, got {log_level!r}")
+logging.basicConfig(level=logging.WARNING, format=LOG_FORMAT, datefmt="%H:%M:%S", force=True)
+for handler in logging.getLogger().handlers:
+    handler.addFilter(TraceIdFilter())  # on the handler: library records get "-" instead of failing the format
 for logger_name in LOGGERS:
-    logging.getLogger(logger_name).setLevel(logging.INFO)
+    logging.getLogger(logger_name).setLevel(log_level)
 
 TITLE = "IRCC Immigration Assistant"
 # Gemini's free tier may use the content sent for training, hence the personal-information warning.

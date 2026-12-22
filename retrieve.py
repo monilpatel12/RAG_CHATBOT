@@ -85,6 +85,7 @@ WARM_UP_TEXT = "warm up"
 # ingest.qdrant_client() sets no timeout, so httpx's default (5 s for connect and for read) applies.
 QDRANT_UNREACHABLE_MESSAGE = "cannot reach Qdrant at {host}:{port}: {cause}; " + DOCKER_HINT
 CLI_ERROR_PREFIX = "error: "  # retrieve.py: a stopped Postgres or Qdrant prints one line, no stack trace
+LOG_URL_SEGMENTS = 2  # "after-graduation/eligibility.html": the last segment alone is ambiguous in the log
 
 log = logging.getLogger("retrieve")  # step timings only, never the question
 
@@ -272,6 +273,11 @@ def _check_collection(conn) -> None:
         raise RuntimeError(f"Qdrant collection {collection} has {points} points but Postgres has {chunks} chunks; {fix}")
 
 
+def _short_url(url: str) -> str:
+    """The last LOG_URL_SEGMENTS path segments of a page URL, for the log."""
+    return "/".join(url.rstrip("/").split("/")[-LOG_URL_SEGMENTS:])
+
+
 def _cap_per_url(scored: list[dict], max_per_url: int, top_k: int) -> list[dict]:
     """Walk best-first; keep a chunk only while its URL has fewer than max_per_url kept."""
     kept: list[dict] = []
@@ -383,13 +389,9 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
     started = time.perf_counter()
 
     step = time.perf_counter()
-    log.info("1 EMBED   turning the question into a vector...")
     vector = _embed_query(_dense_query_text(query))
     timings["embed"] = time.perf_counter() - step
-    log.info(
-        "1 EMBED   %s: %d numbers in %.0f ms, first 4: %s",
-        _embedding()["model"], len(vector), timings["embed"] * 1000, [round(x, 3) for x in vector[:4]],
-    )  # fmt: skip
+    log.info("1 EMBED   %s: %d numbers in %.0f ms", _embedding()["model"], len(vector), timings["embed"] * 1000)
 
     with postgres_connect(_get_config()) as conn:
         step = time.perf_counter()
@@ -398,13 +400,12 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
         log.info("2 BM25    %d chunks in %.0f ms", len(bm25_ids), timings["bm25"] * 1000)
 
         step = time.perf_counter()
-        log.info("3 QDRANT  searching %s with that vector...", _embedding()["collection"])
         with _qdrant_errors():
             dense_ids = dense_search(_get_qdrant(), vector, _settings["search_depth"], _embedding()["collection"])
         timings["dense"] = time.perf_counter() - step
         log.info(
-            "3 QDRANT  %d chunks in %.0f ms",
-            len(dense_ids), timings["dense"] * 1000,
+            "3 QDRANT  %d chunks from %s in %.0f ms",
+            len(dense_ids), _embedding()["collection"], timings["dense"] * 1000,
         )  # fmt: skip
 
         step = time.perf_counter()
@@ -422,7 +423,10 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
     step = time.perf_counter()
     scored = _score(query, chunks)
     timings["rerank"] = time.perf_counter() - step
-    log.info("4 RERANK  %d chunks in %.0f ms", len(scored), timings["rerank"] * 1000)
+    log.info(
+        "4 RERANK  %d fused candidates (%d near-duplicates skipped) in %.0f ms",
+        len(scored), collapsed, timings["rerank"] * 1000,
+    )  # fmt: skip
     last_scored_candidates = [
         {
             "url": chunk["url"],
@@ -438,7 +442,7 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
         score = "none" if chunk["rerank_score"] is None else f"{chunk['rerank_score']:.2f}"
         log.info(
             "  [%d] rerank=%s bm25 rank=%s qdrant rank=%s | %s | %s",
-            n, score, chunk["bm25_rank"], chunk["dense_rank"], chunk["section"], chunk["url"].rsplit("/", 1)[-1],
+            n, score, chunk["bm25_rank"], chunk["dense_rank"], chunk["section"], _short_url(chunk["url"]),
         )  # fmt: skip
 
     timings["total"] = time.perf_counter() - started

@@ -4,10 +4,13 @@ answer() returns the whole answer (the eval uses it); answer_stream() yields the
 """
 
 import argparse
+import contextvars
 import logging
 import os
 import re
 import time
+import uuid
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import httpx2
@@ -68,6 +71,11 @@ NUMBER_RE = re.compile(r"\d+")
 URL_RE = re.compile(r"https?://\S+")
 URL_TRAILING_CHARS = ").,;]"
 MS_PER_SECOND = 1000
+# Trace: one id per question on every log line it causes (app.py adds it to the format), a start line, one line
+# per event that changes the path, and a done line. Counts, ids, names and times only: never question or answer.
+TRACE_ID_CHARS = 6
+NO_TRACE = "-"
+TRACE_TIMINGS = ("scope_check", "rewrite", "retrieve", "llm", "first_text", "total")
 # generate.py "question": these failures print one line (headline: the error, which names the cause and the fix)
 # and exit 1, with no stack trace. Any other error is a bug and keeps its stack trace.
 CLI_FAILURE_HEADLINES = (
@@ -100,6 +108,63 @@ SELF_CHECK_CHUNKS = [
 ]
 
 log = logging.getLogger("generate")
+_trace_id = contextvars.ContextVar("trace_id", default=NO_TRACE)  # per thread: one Streamlit session each
+
+
+class TraceIdFilter(logging.Filter):
+    """Adds record.trace_id: the id of the question this thread is answering ("-" outside one)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.trace_id = _trace_id.get()
+        return True
+
+
+@contextmanager
+def _trace(query: str, history: list[dict] | None, use_cache: bool, streamed: bool):
+    """Gives the question an id for its log lines, logs the start and any error, then clears the id."""
+    _trace_id.set(uuid.uuid4().hex[:TRACE_ID_CHARS])
+    log.info(
+        "question: %d chars, %d earlier messages, cache %s, %s",
+        len(query or ""), len(history or []), "on" if use_cache else "off", "streamed" if streamed else "whole",
+    )  # fmt: skip
+    try:
+        yield
+    except Exception as error:
+        log.warning("failed: %s: %s", type(error).__name__, error)
+        raise
+    finally:
+        _trace_id.set(NO_TRACE)  # not reset(token): a stream may be closed from another context
+
+
+def _outcome(result: dict) -> str:
+    guardrail = result["guardrail"]
+    if guardrail and guardrail["action"] != guardrails.REDACTED:
+        return f"{guardrail['action']} by {guardrail['name']}"
+    if result["cache"] and result["cache"]["kind"] == "answer":
+        return "cached answer"
+    return "refused: not in the documents" if result["refused"] else "answered"
+
+
+def _log_done(result: dict) -> None:
+    """One line: outcome, model, which of the retrieved chunks were cited (numbers as in retrieve's
+    "5 TO LLM" list), check problems, and the step times."""
+    cited = [citation["n"] for citation in result["citations"]]
+    notes = []
+    if result["model"]:
+        notes.append(f"model {result['model']}")
+    if result["chunks_used"]:
+        notes.append(f"cited {cited or 'none'} of {len(result['chunks_used'])} chunks")
+    if result["invalid_citations"]:
+        notes.append(f"invalid citations {result['invalid_citations']}")
+    if result["invented_urls"]:
+        notes.append(f"invented urls {len(result['invented_urls'])}")
+    if result.get("redactions"):
+        notes.append(f"redacted {','.join(result['redactions'])}")
+    if result.get("stream", {}).get("resets"):
+        notes.append(f"stream resets {result['stream']['resets']}")
+    timings = result["timings_ms"]
+    times = ", ".join(f"{name} {timings[name]:.0f}" for name in TRACE_TIMINGS if timings.get(name) is not None)
+    log.info("done: %s%s | ms: %s", _outcome(result), "".join(f" | {note}" for note in notes), times)
 
 
 def set_context_field(field: str) -> None:
@@ -250,13 +315,16 @@ def answer(
     The result has "guardrail" (None or {"name", "action"}) and "redactions" (kinds, never values).
     """
     started = time.perf_counter()
-    prepared = _prepare(query, history, started)
-    if prepared["blocked_result"] is not None:
-        result = prepared["blocked_result"]
-    else:
-        result = _answer_standalone(prepared["query"], chunks, use_cache, started)
-        _add_rewrite(result, prepared)
-    return _finish(result, prepared)
+    with _trace(query, history, use_cache, streamed=False):
+        prepared = _prepare(query, history, started)
+        if prepared["blocked_result"] is not None:
+            result = prepared["blocked_result"]
+        else:
+            result = _answer_standalone(prepared["query"], chunks, use_cache, started)
+            _add_rewrite(result, prepared)
+        result = _finish(result, prepared)
+        _log_done(result)
+        return result
 
 
 def _prepare(query: str, history: list[dict] | None, started: float) -> dict:
@@ -284,6 +352,12 @@ def _prepare(query: str, history: list[dict] | None, started: float) -> dict:
     prepared["redactions"] += [kind for kind in more if kind not in prepared["redactions"]]
     prepared["query"] = standalone
     prepared["rewrite_ms"] = (time.perf_counter() - step) * MS_PER_SECOND
+    if screen["history"]:
+        log.info(
+            "rewrite: follow-up %s in %.0f ms (%d -> %d chars)",
+            "made standalone" if standalone != screen["question"] else "kept as asked",
+            prepared["rewrite_ms"], len(screen["question"]), len(standalone),
+        )  # fmt: skip
     return prepared
 
 
@@ -374,6 +448,7 @@ def _citation_validator(chunks: list[dict], rejected: list[str]):
         )
         if problem:
             rejected.append(problem)
+            log.info("citation check failed (%s): this model's answer is skipped", problem)
             raise ValueError(problem)
 
     return validate if guardrails.enabled("citation_retry") else None
@@ -491,19 +566,24 @@ def answer_stream(
     shown: list[str] = []
     first_text_ms = None
     resets = 0
-    for event in _answer_stream_events(query, history, chunks, use_cache, started):
-        if isinstance(event, str):
-            if first_text_ms is None:
-                first_text_ms = (time.perf_counter() - started) * MS_PER_SECOND
-            shown.append(event)
-        elif isinstance(event, StreamReset):
-            resets += 1
-            shown.clear()
-        else:
-            event["timings_ms"]["first_text"] = first_text_ms
-            still_shown = "".join(shown).strip()
-            event["stream"] = {"resets": resets, "replaced": bool(still_shown) and still_shown != event["answer"]}
-        yield event
+    with _trace(query, history, use_cache, streamed=True):
+        for event in _answer_stream_events(query, history, chunks, use_cache, started):
+            if isinstance(event, str):
+                if first_text_ms is None:
+                    first_text_ms = (time.perf_counter() - started) * MS_PER_SECOND
+                    log.info("first text shown after %.0f ms", first_text_ms)
+                shown.append(event)
+            elif isinstance(event, StreamReset):
+                resets += 1
+                if shown:
+                    log.info("stream reset (%s): the text shown so far is cleared", event.reason)
+                shown.clear()
+            else:
+                event["timings_ms"]["first_text"] = first_text_ms
+                still_shown = "".join(shown).strip()
+                event["stream"] = {"resets": resets, "replaced": bool(still_shown) and still_shown != event["answer"]}
+                _log_done(event)
+            yield event
 
 
 def _answer_stream_events(query: str, history: list[dict] | None, chunks: list[dict] | None, use_cache: bool, started):

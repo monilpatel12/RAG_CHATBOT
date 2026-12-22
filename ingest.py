@@ -505,7 +505,7 @@ def dense_search(
         scored.append((point.score, str(chunk_id)))
     scored.sort(key=lambda item: (-item[0], item[1]))  # Qdrant orders equal scores arbitrarily; ties by chunk_id
     for rank, (score, chunk_id) in enumerate(scored[:LOG_TOP_MATCHES], start=1):
-        log.info("  qdrant #%d similarity=%.3f %s", rank, score, chunk_id.removeprefix(CHUNK_ID_PREFIX))
+        log.debug("  qdrant #%d similarity=%.3f %s", rank, score, chunk_id.removeprefix(CHUNK_ID_PREFIX))
     return [chunk_id for _, chunk_id in scored]
 
 

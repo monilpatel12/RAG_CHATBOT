@@ -114,6 +114,8 @@ Windows, an NVIDIA GPU with CUDA 12, Docker Desktop, Python 3.11.
 
    The first question loads the models on the GPU and is slower. For the CLI: `.venv-gpu\Scripts\python.exe generate.py --stream "How do I extend my study permit?"` (`--no-cache` skips the cache).
 
+   The terminal shows a trace of each question, never its text or the answer. Every line it causes carries the same `[id]`, from `question:` (length, earlier messages, cache) through the guardrails, cache, the retrieval steps (the `5 TO LLM` list numbers the chunks sent to the LLM), each LLM call (model, tokens, latency) and any rewrite, failed citation check or stream reset, to `done:` (outcome, model, which chunks were cited, step times in ms). To see why an answer is weak, compare the `5 TO LLM` list with `cited`. Set `APP_LOG_LEVEL=DEBUG` before starting the app to also see Qdrant's top matches per search.
+
 ## Files
 
 | Step | Files |
