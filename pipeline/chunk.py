@@ -8,8 +8,11 @@ from urllib.parse import urlsplit
 
 import tiktoken
 
-CLEAN_DIR = Path(__file__).resolve().parents[1] / "data" / "clean"
-CHUNKS_PATH = Path(__file__).resolve().parents[1] / "data" / "chunks.jsonl"
+ROOT = Path(__file__).resolve().parents[1]
+CLEAN_DIR = ROOT / "data" / "clean"
+CHUNKS_PATH = ROOT / "data" / "chunks.jsonl"
+# Saved URLs no longer in the IRCC sitemap (written by sitemap_check.py); not chunked.
+REMOVED_PATH = ROOT / "data" / "removed_urls.txt"
 CHUNKS_TMP_PATH = CHUNKS_PATH.with_suffix(".jsonl.tmp")
 
 # Child limits apply to the full embedded text (title + section prefix + body).
@@ -330,6 +333,17 @@ def in_scope(path: Path) -> bool:
     return url_in_scope(str(load_clean_meta(path)["url"]))
 
 
+def load_removed_urls() -> set[str]:
+    """URLs in data/removed_urls.txt; an absent file means none are removed."""
+    if not REMOVED_PATH.is_file():
+        print(f"{REMOVED_PATH.name}: absent, skipping no URLs")
+        return set()
+    lines = REMOVED_PATH.read_text(encoding="utf-8").splitlines()
+    urls = {line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")}
+    print(f"{REMOVED_PATH.name}: {len(urls)} URLs")
+    return urls
+
+
 def checked_last_modified(meta: dict, name: str) -> str:
     value = str(meta["last_modified"] or "").strip()
     if not LAST_MODIFIED_RE.fullmatch(value):
@@ -427,16 +441,23 @@ def main() -> None:
         raise FileNotFoundError(f"no markdown files in {CLEAN_DIR}")
     check_sidecars(all_documents)
     check_unique_urls(all_documents)
+    removed_urls = load_removed_urls()
     rule_counts = {prefix: 0 for prefix in KEPT_PATH_PREFIXES + EXCLUDED_PATH_PREFIXES}
     documents = []
+    removed = 0
     for path in all_documents:
-        rule = scope_rule(str(load_clean_meta(path)["url"]))
+        url = str(load_clean_meta(path)["url"]).strip()
+        rule = scope_rule(url)
         if rule is not None:
             rule_counts[rule] += 1
-        if rule is None or rule in KEPT_PATH_PREFIXES:
-            documents.append(path)
+        if rule is not None and rule not in KEPT_PATH_PREFIXES:
+            continue
+        if url in removed_urls:
+            removed += 1
+            continue
+        documents.append(path)
     if not documents:
-        raise ValueError("every clean document is excluded by EXCLUDED_PATH_PREFIXES")
+        raise ValueError("every clean document is excluded by EXCLUDED_PATH_PREFIXES or removed_urls.txt")
 
     chunks = 0
     parents = 0
@@ -458,12 +479,13 @@ def main() -> None:
     CHUNKS_TMP_PATH.replace(CHUNKS_PATH)
 
     print(f"documents: {len(documents)}")
-    print(f"documents excluded: {len(all_documents) - len(documents)}")
+    print(f"documents excluded: {len(all_documents) - len(documents) - removed}")
     for prefix in EXCLUDED_PATH_PREFIXES:
         print(f"  excluded by {prefix}: {rule_counts[prefix]}")
     print(f"documents kept by KEPT_PATH_PREFIXES: {sum(rule_counts[p] for p in KEPT_PATH_PREFIXES)}")
     for prefix in KEPT_PATH_PREFIXES:
         print(f"  kept by {prefix}: {rule_counts[prefix]}")
+    print(f"documents skipped as removed from the sitemap: {removed}")
     print(f"chunks created: {chunks}")
     print(f"parents: {parents}")
     print(f"children under {CHILD_MIN_TOKENS} tokens: {children_short}")
