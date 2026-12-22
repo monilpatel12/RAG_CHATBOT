@@ -59,6 +59,9 @@ PING_SYSTEM = "You are a test."
 PING_USER = "Reply with exactly: OK"
 PING_PREVIEW_CHARS = 40
 MS_PER_SECOND = 1000
+# Both errors subclass RuntimeError, so callers that catch RuntimeError keep working; the eval matches the prefix.
+NO_MODEL_CONFIGURED_MESSAGE = "no LLM configured: set NVIDIA_API_KEY and/or GEMINI_API_KEY in .env"
+ALL_MODELS_FAILED_PREFIX = "All models failed: "
 
 log = logging.getLogger("llm")
 
@@ -78,6 +81,14 @@ class StreamReset:
 
 class FirstTextTimeout(Exception):
     """A stream sent no answer text (only reasoning, or nothing) within the request timeout."""
+
+
+class NoModelConfigured(RuntimeError):
+    """No provider in the chain has an API key (retrying will not help)."""
+
+
+class AllModelsFailed(RuntimeError):
+    """Every chain model failed or is cooling down; the message lists each model's reason."""
 
 
 def _load_env() -> None:
@@ -346,7 +357,7 @@ def _usable_chain(messages: list[dict], chain: list[tuple[str, str]] | None) -> 
             raise ValueError(f"chain must list (provider, model) pairs with known providers, got {chain!r}")
     usable = [(provider, model) for provider, model in chain if _api_key(provider)]
     if not usable:
-        raise RuntimeError("no LLM configured: set NVIDIA_API_KEY and/or GEMINI_API_KEY in .env")
+        raise NoModelConfigured(NO_MODEL_CONFIGURED_MESSAGE)
     return usable
 
 
@@ -376,7 +387,7 @@ def complete(
         if result is not None:
             return {**result, "attempts": errors}
         errors.append(f"{provider}:{model}={reason}")
-    raise RuntimeError("All models failed: " + ", ".join(errors))
+    raise AllModelsFailed(ALL_MODELS_FAILED_PREFIX + ", ".join(errors))
 
 
 # ---------- streaming ----------
@@ -539,7 +550,7 @@ def stream_complete(
     - StreamReset(reason): the text yielded so far failed (broken stream, empty, cut off, or validate()
       rejected it): discard it; the next model's text follows;
     - dict, last: the result of complete() plus "ttft_ms" (this model's time to first text).
-    Raises RuntimeError("All models failed: ...") like complete() (after a StreamReset if text was shown).
+    Raises AllModelsFailed / NoModelConfigured like complete() (after a StreamReset if text was shown).
     """
     errors: list[str] = []
     for provider, model in _usable_chain(messages, chain):
@@ -553,7 +564,7 @@ def stream_complete(
             yield {**result, "attempts": errors}
             return
         errors.append(f"{provider}:{model}={reason}")
-    raise RuntimeError("All models failed: " + ", ".join(errors))
+    raise AllModelsFailed(ALL_MODELS_FAILED_PREFIX + ", ".join(errors))
 
 
 def ping() -> None:

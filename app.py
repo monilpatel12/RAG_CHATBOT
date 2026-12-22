@@ -15,7 +15,8 @@ import streamlit as st
 from quality import guardrails
 import retrieve
 from generate import answer_stream
-from llm import StreamReset
+from ingest import ServiceUnavailable
+from llm import AllModelsFailed, NoModelConfigured, StreamReset
 
 # Step logs in the terminal: model, timings, counts and guardrail names. Never the question or the answer.
 LOGGERS = ("retrieve", "guardrails", "cache", "ingest", "llm")
@@ -35,6 +36,16 @@ DISCLAIMER = (
 LOADING_MESSAGE = "Loading search models..."
 WORKING_MESSAGE = "Searching IRCC pages and writing an answer..."
 BUSY_MESSAGE = "The AI service is busy or unavailable. Please try again in a minute."
+SEARCH_DOWN_MESSAGE = "The search database is not available, so no answer can be written. Please try again later."
+NO_LLM_MESSAGE = "No AI service is set up for this app, so no answer can be written."
+STARTUP_FAILED_MESSAGE = "The search database is not available, so the app cannot start. Reload the page to try again."
+# Failures shown as a message plus the error's own text (it names the cause and the fix), never a stack trace.
+# Any other error is a bug and is raised.
+FAILURE_MESSAGES = (
+    (ServiceUnavailable, SEARCH_DOWN_MESSAGE),  # Postgres or Qdrant stopped or refusing
+    (NoModelConfigured, NO_LLM_MESSAGE),  # no API key at all
+    (AllModelsFailed, BUSY_MESSAGE),  # every model failed or is cooling down
+)
 CHAT_INPUT_PLACEHOLDER = "Ask about Canadian immigration"
 NEW_CHAT_LABEL = "New chat"
 DELETE_CHAT_LABEL = "Delete this chat"
@@ -319,6 +330,12 @@ def show_stream(events, placeholder) -> dict:
     raise ValueError("answer stream ended without a result")  # a bug, not an outage
 
 
+def show_failure(error: Exception) -> None:
+    """The message for a FAILURE_MESSAGES error, and the error's own text as a caption."""
+    st.error(next(message for error_type, message in FAILURE_MESSAGES if isinstance(error, error_type)))
+    st.caption(escape_dollars(str(error)))
+
+
 def show_user(message: dict) -> None:
     st.markdown(escape_dollars(message["content"]))
     if message.get("removed"):
@@ -380,10 +397,9 @@ def ask(question: str) -> None:
             if first is None:
                 raise ValueError("answer stream ended without a result")  # a bug, not an outage
             result = show_stream(itertools.chain([first], events), placeholder)
-        except RuntimeError as error:
-            placeholder.empty()
-            st.error(BUSY_MESSAGE)  # shown, not stored as an answer
-            st.caption(str(error))
+        except tuple(error_type for error_type, _ in FAILURE_MESSAGES) as error:
+            placeholder.empty()  # no half-streamed text left above the message
+            show_failure(error)  # shown, not stored as an answer
             return
         except Exception:
             placeholder.empty()  # no half-streamed text left above the error
@@ -402,8 +418,13 @@ def main() -> None:
         st.stop()  # nothing rendered yet: no empty chat flashes before the stored chats arrive
     if st.session_state.pop(STATE_INVALID, False):
         st.warning(INVALID_STORAGE_WARNING)
-    with st.spinner(LOADING_MESSAGE):
-        load_models()
+    try:
+        with st.spinner(LOADING_MESSAGE):
+            load_models()  # not cached when it raises: the next run (page reload) tries again
+    except ServiceUnavailable as error:
+        st.error(STARTUP_FAILED_MESSAGE)
+        st.caption(escape_dollars(str(error)))
+        st.stop()
 
     question = st.chat_input(CHAT_INPUT_PLACEHOLDER)
     chat = active_chat()

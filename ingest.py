@@ -49,6 +49,26 @@ TEXT_HASH_KEY = "text_sha256"
 # psycopg applies it per address: "localhost" resolves to ::1 and 127.0.0.1, so a stopped Docker fails in ~2x this.
 POSTGRES_CONNECT_TIMEOUT = 5
 DOCKER_HINT = "check that Docker is running: docker compose up -d"
+# How postgres_connect() reads a psycopg.OperationalError. A line with the server's "FATAL:" means Postgres
+# answered and refused (wrong password, missing database): no Docker hint. Otherwise these markers (lowercase)
+# mean nothing answered (container stopped, Docker down): Docker hint. Anything else: the cause only.
+POSTGRES_SERVER_ERROR_MARKER = "FATAL:"
+# "server closed the connection unexpectedly" and the server's own "starting up" / "shutting down" FATAL lines
+# come from a container that is starting or stopping: also the Docker hint.
+POSTGRES_UNREACHABLE_MARKERS = (
+    "connection refused", "timeout expired", "is the server running", "server closed the connection unexpectedly",
+)
+POSTGRES_TRANSIENT_SERVER_MARKERS = ("starting up", "shutting down")
+POSTGRES_UNREACHABLE_MESSAGE = (
+    "cannot connect to Postgres at {host}:{port} (timeout {timeout} s per address): {cause}; " + DOCKER_HINT
+)
+POSTGRES_REJECTED_MESSAGE = (
+    "Postgres at {host}:{port} refused the connection: {cause}; "
+    "check POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB in .env"
+)
+POSTGRES_FAILED_MESSAGE = (
+    "cannot connect to Postgres at {host}:{port}: {cause}; check POSTGRES_HOST and POSTGRES_PORT in .env"
+)
 # Ties (857 chunks have identical text, so equal scores) are broken by chunk_id in BM25, dense and RRF
 # ordering, so every run returns the same order.
 
@@ -84,6 +104,10 @@ STOPWORDS = frozenset(
 STEMMER = SnowballStemmer("english")
 
 log = logging.getLogger("ingest")
+
+
+class ServiceUnavailable(RuntimeError):
+    """Postgres or Qdrant cannot be reached or refused the connection. The message names the cause and the fix."""
 
 
 def load_env_file(path: Path) -> None:
@@ -336,6 +360,8 @@ def point_id(chunk_id: str) -> str:
 
 
 def postgres_connect(config: dict):
+    """A Postgres connection, or ServiceUnavailable with the real cause (and the Docker hint only when nothing
+    answered)."""
     host, port = config["POSTGRES_HOST"], config["POSTGRES_PORT"]
     try:
         return psycopg.connect(
@@ -348,9 +374,24 @@ def postgres_connect(config: dict):
             connect_timeout=POSTGRES_CONNECT_TIMEOUT,
         )
     except psycopg.OperationalError as exc:
-        raise RuntimeError(
-            f"cannot connect to Postgres at {host}:{port} (timeout {POSTGRES_CONNECT_TIMEOUT} s per address); {DOCKER_HINT}"
-        ) from exc
+        raise ServiceUnavailable(postgres_error_message(exc, host, port)) from exc
+
+
+def postgres_error_message(exc: psycopg.OperationalError, host: str, port: int) -> str:
+    """The message for a failed connect: the first server line (FATAL: ...) if Postgres answered, else the
+    first line of the error."""
+    lines = [line.strip() for line in str(exc).splitlines() if line.strip()]
+    server_lines = [line for line in lines if POSTGRES_SERVER_ERROR_MARKER in line]
+    cause = (server_lines or lines or [type(exc).__name__])[0]
+    if server_lines and not any(marker in cause.lower() for marker in POSTGRES_TRANSIENT_SERVER_MARKERS):
+        template = POSTGRES_REJECTED_MESSAGE
+    elif server_lines or isinstance(exc, psycopg.errors.ConnectionTimeout) or any(
+        marker in str(exc).lower() for marker in POSTGRES_UNREACHABLE_MARKERS
+    ):
+        template = POSTGRES_UNREACHABLE_MESSAGE
+    else:
+        template = POSTGRES_FAILED_MESSAGE
+    return template.format(host=host, port=port, timeout=POSTGRES_CONNECT_TIMEOUT, cause=cause)
 
 
 def ensure_table(conn) -> None:

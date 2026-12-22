@@ -17,8 +17,8 @@ from openai.types.chat import ChatCompletionChunk
 import llm
 from quality import guardrails
 from cache import get_cached_answer, store_answer
-from ingest import fetch_chunks, load_config, postgres_connect
-from llm import StreamReset, complete, stream_complete
+from ingest import ServiceUnavailable, fetch_chunks, load_config, postgres_connect
+from llm import AllModelsFailed, NoModelConfigured, StreamReset, complete, stream_complete
 from retrieve import retrieve
 
 REFUSAL = "Not in the IRCC docs I have."
@@ -68,6 +68,13 @@ NUMBER_RE = re.compile(r"\d+")
 URL_RE = re.compile(r"https?://\S+")
 URL_TRAILING_CHARS = ").,;]"
 MS_PER_SECOND = 1000
+# generate.py "question": these failures print one line (headline: the error, which names the cause and the fix)
+# and exit 1, with no stack trace. Any other error is a bug and keeps its stack trace.
+CLI_FAILURE_HEADLINES = (
+    (ServiceUnavailable, "the search database is not available"),
+    (NoModelConfigured, "no AI service is configured"),
+    (AllModelsFailed, "the AI service is busy or unavailable, try again in a minute"),
+)
 # generate.py --self-check: scripted fake streams (no network, Postgres, Qdrant or GPU)
 SELF_CHECK_PROVIDER = "google"  # not nvidia: no request pacing sleep
 SELF_CHECK_KEY = "self-check-not-a-key"
@@ -226,6 +233,8 @@ def _fetch_cached_chunks(chunk_ids: list[str]) -> list[dict] | None:
     try:
         with postgres_connect(load_config()) as conn:
             return fetch_chunks(conn, chunk_ids)
+    except ServiceUnavailable:  # an outage, not a changed corpus
+        raise
     except RuntimeError:  # fetch_chunks raises when a chunk_id is missing
         return None
 
@@ -378,7 +387,7 @@ def _no_sourced_answer(query: str, chunks: list[dict], error: RuntimeError, step
         guardrails.outcome("citation_retry", guardrails.REPLACED),
     )
     replaced["chunks_used"] = [chunk["chunk_id"] for chunk in chunks]
-    replaced["attempts"] = str(error).removeprefix("All models failed: ").split(", ")
+    replaced["attempts"] = str(error).removeprefix(llm.ALL_MODELS_FAILED_PREFIX).split(", ")
     replaced["timings_ms"]["llm"] = (time.perf_counter() - step) * MS_PER_SECOND
     return replaced
 
@@ -811,6 +820,12 @@ def _print_stream(question: str, no_cache: bool) -> None:
     _print_result(result, no_cache)
 
 
+def cli_failure_message(error: Exception) -> str:
+    """One line for a CLI_FAILURE_HEADLINES error: "error: <headline>: <the error's message>"."""
+    headline = next(text for error_type, text in CLI_FAILURE_HEADLINES if isinstance(error, error_type))
+    return f"error: {headline}: {error}"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Answer one question from the IRCC docs, with citations")
     parser.add_argument("question", nargs="?", default="")
@@ -825,10 +840,16 @@ def main() -> None:
         raise SystemExit(r'usage: .venv-gpu\Scripts\python.exe generate.py "question" [--no-cache] [--stream]')
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     logging.getLogger("cache").setLevel(logging.INFO)  # shows the best similarity on a miss
-    if args.stream:
-        _print_stream(args.question, args.no_cache)
-    else:
-        _print_result(answer(args.question, use_cache=not args.no_cache), args.no_cache)
+    failures = tuple(error_type for error_type, _ in CLI_FAILURE_HEADLINES)
+    try:
+        if args.stream:
+            _print_stream(args.question, args.no_cache)
+        else:
+            _print_result(answer(args.question, use_cache=not args.no_cache), args.no_cache)
+    except failures as error:
+        if args.stream:
+            print(flush=True)  # end a half-printed streamed line
+        raise SystemExit(cli_failure_message(error)) from None
 
 
 if __name__ == "__main__":

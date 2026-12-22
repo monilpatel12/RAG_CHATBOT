@@ -11,10 +11,16 @@ import re
 import sys
 import threading
 import time
+from contextlib import contextmanager
+
+import httpx
+from qdrant_client.http.exceptions import ResponseHandlingException
 
 import rerank as reranker
 from ingest import (
+    DOCKER_HINT,
     Bm25Index,
+    ServiceUnavailable,
     dense_search,
     embed_texts,
     fetch_chunks,
@@ -75,6 +81,10 @@ EMBEDDINGS = {
 }
 EMBEDDING = "qwen3"  # judged eval Dec 14 (Step E, n=98): Answered@6 69 vs 65 for bge-base (same search + reranker)
 WARM_UP_TEXT = "warm up"
+# A stopped Qdrant: qdrant_client wraps the httpx error (ConnectError, a timeout) in ResponseHandlingException.
+# ingest.qdrant_client() sets no timeout, so httpx's default (5 s for connect and for read) applies.
+QDRANT_UNREACHABLE_MESSAGE = "cannot reach Qdrant at {host}:{port}: {cause}; " + DOCKER_HINT
+CLI_ERROR_PREFIX = "error: "  # retrieve.py: a stopped Postgres or Qdrant prints one line, no stack trace
 
 log = logging.getLogger("retrieve")  # step timings only, never the question
 
@@ -207,6 +217,21 @@ def _get_qdrant():
     return _qdrant
 
 
+@contextmanager
+def _qdrant_errors():
+    """Raise a Qdrant connection failure (container stopped, timeout) as ServiceUnavailable with the Docker hint."""
+    try:
+        yield
+    except ResponseHandlingException as error:
+        if not isinstance(error.source, httpx.TransportError):
+            raise
+        config = _get_config()
+        cause = f"{type(error.source).__name__}: {error.source}"
+        raise ServiceUnavailable(
+            QDRANT_UNREACHABLE_MESSAGE.format(host=config["QDRANT_HOST"], port=config["QDRANT_HTTP_PORT"], cause=cause)
+        ) from error
+
+
 def _get_bm25_index(conn) -> Bm25Index:
     global _bm25_index, bm25_build_seconds
     with _bm25_lock:
@@ -238,9 +263,10 @@ def _check_collection(conn) -> None:
     collection = embedding["collection"]
     client = _get_qdrant()
     fix = f"run: {embedding['fix_command']}"
-    if not client.collection_exists(collection):
-        raise RuntimeError(f"Qdrant collection {collection} does not exist; {fix}")
-    points = client.count(collection, exact=True).count
+    with _qdrant_errors():
+        if not client.collection_exists(collection):
+            raise RuntimeError(f"Qdrant collection {collection} does not exist; {fix}")
+        points = client.count(collection, exact=True).count
     chunks = postgres_chunk_count(conn)
     if points != chunks:
         raise RuntimeError(f"Qdrant collection {collection} has {points} points but Postgres has {chunks} chunks; {fix}")
@@ -373,7 +399,8 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
 
         step = time.perf_counter()
         log.info("3 QDRANT  searching %s with that vector...", _embedding()["collection"])
-        dense_ids = dense_search(_get_qdrant(), vector, _settings["search_depth"], _embedding()["collection"])
+        with _qdrant_errors():
+            dense_ids = dense_search(_get_qdrant(), vector, _settings["search_depth"], _embedding()["collection"])
         timings["dense"] = time.perf_counter() - step
         log.info(
             "3 QDRANT  %d chunks in %.0f ms",
@@ -428,12 +455,18 @@ def main() -> None:
     query = sys.argv[1]
 
     started = time.perf_counter()
-    warm_up()
+    try:
+        warm_up()
+    except ServiceUnavailable as error:
+        raise SystemExit(CLI_ERROR_PREFIX + str(error)) from None
     print(f"warm-up (collection check + embedder + BM25 + reranker if used): {(time.perf_counter() - started) * 1000:.0f} ms")
     print(f"BM25 index build: {bm25_build_seconds * 1000:.0f} ms")
     print(f"settings: {current_settings()}")
 
-    results = retrieve(query)
+    try:
+        results = retrieve(query)
+    except ServiceUnavailable as error:
+        raise SystemExit(CLI_ERROR_PREFIX + str(error)) from None
     print(f"query: {query}")
     print(f"candidates: {len(last_scored_candidates)}, near-duplicates skipped: {last_collapsed}")
     for rank, chunk in enumerate(results, start=1):
