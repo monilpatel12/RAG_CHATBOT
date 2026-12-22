@@ -1,132 +1,146 @@
 ﻿question_id,input_sha256,fact_n,question,key_fact,answer,judge_grade,my_answer
-hc-056,fe37d3f17812cd97e96865276fb98469f07584c456a7897c06457ce4ce90c6e4,2,When should I apply for a permanent resident card?,Apply for a new PR card before your current card expires,"You generally do not apply for your first permanent resident (PR) card — it is mailed to you automatically once you become a permanent resident as part of the immigration process [1][3][4][5].
+hc-056,484d8ecd52d72bdd6c797355d99ed488e945fac19d4be3046e85512ca10fdbdc,2,When should I apply for a permanent resident card?,Apply for a new PR card before your current card expires,"You generally do not need to apply for your first PR card—new permanent residents receive it by mail automatically as part of the immigration process.[1][2] You must apply for your first PR card only if you did not provide your mailing address and photo within 180 days of immigrating, or if you became a permanent resident before June 28, 2002 and never applied for one.[1]
 
-You need to apply for your first PR card only if:
-- you did not provide your mailing address and photo within 180 days of immigrating [1]; or
-- you became a permanent resident before June 28, 2002 and never applied for a PR card [1].
+Apply for a renewal when your PR card has or will soon expire, but do not apply for renewal if your card is still valid for more than nine (9) months (270 days), unless your legal name or gender has changed; otherwise your application will be returned.[1]
 
-Apply to renew your PR card when it has or will soon expire [1]. However, if your card is still valid for more than nine months (270 days), do not apply for a renewal unless your legal name or gender has changed, or your application will be returned [1].
+Apply for a replacement if your card is lost, stolen, or damaged (including if it is worn, scratched, or hard to read).[1][6] You should also apply to update your card if you legally changed your name or need to change the gender designation on it.[1]",yes,
+hc-1222,9b59ca22693c319798edca652f0407f1f920278f9abb9501fca016601048543d,1,Which applications can I link to an IRCC secure account?,"Linking gives more detailed status updates, and messages go to your account","According to the IRCC page on linking applications to a secure account, not all applications can be linked. The applications that can be linked are [1]:
 
-Apply for a replacement if your card has been lost, stolen, or damaged — including if it is worn, scratched, or hard to read [1][6].
+**Permanent residence**
+- Agri-Food Pilot
+- Atlantic Immigration Pilot
+  - High-Skilled Program
+  - Intermediate-Skilled Program
+  - International Graduate Program
+- Atlantic Immigration Program
+- Canadian Experience Class
+- Caregivers
+  - Home Child Care Provider Pilot
+  - Home Support Worker Pilot
+  - In-Canada live-in caregivers
+  - Caring for children
+  - Caring for people with high medical needs
+- Express Entry profile
+- Family sponsorship (excluding applications to become a sponsor)
+- Federal skilled trades
+- Federal skilled worker
+- In-Canada protected persons and convention refugees (excluding dependants’ applications)
+- Provincial Nominee Program
+- Quebec entrepreneurs
+- Quebec investors
+- Quebec-selected skilled worker
+- Rural and Northern Immigration Pilot
+- Self-employed persons (including Quebec)
+- Start-up visa
+- Temporary Resident to Permanent Resident Pathway (TR to PR Pathway)
 
-Apply to update your card if you legally changed your name or need to change the gender designation on it [1].
+**Permanent resident card**
+- Permanent resident card
 
-If you did not provide your Canadian mailing address when you became a permanent resident, use the online address notification tool within 180 days to avoid cancellation of your PR card; otherwise you will need to apply for another one and pay new processing fees [3][4][5].",yes,
-hc-825,4e274862b02f0b4c3b5241d1cdd1bdb8a43e03fb236766dff4fcdb09832ece03,2,How can I show proof of income to sponsor my parents and grandparents?,Either give IRCC consent to get them directly from CRA (on IMM 5768) or send paper copies,"You must show proof of income for each of the 3 consecutive tax years immediately before your application date (for the 2025 intake: 2022, 2023 and 2024) [3]. There are two ways to provide it:
+**Temporary residence**
+- Electronic Travel Authorization (eTA)
+- International Experience Canada (IEC)
+- Study permit and extension
+- Visitor visa
+- Visitor record
+- Work permit and extension
 
-1. **Give IRCC permission to get your tax information directly from the CRA.** On form IMM 5768, question 8 (“Sponsor Statement of Consent”), check “Yes,” and provide your SIN, signature and date [1][3]. IRCC will then request your income tax information from the CRA [3].
+**Other**
+- Interim Federal Health Program
 
-2. **Send paper copies.** Complete form IMM 5748 and include your notices of assessment (Option C printout) from the CRA for each of the 3 tax years. If you do not have paper copies, you can view and print them through CRA’s My Account [1][3].
+For any application type not listed above, the documents do not state whether it can be linked.",no,
+hc-1181,ec5befbaac1ecc2926f73e06fc92ff4d9c1aec25ecb3d55e5c12bb9a16cb5568,1,Can I work while I am waiting to receive my post-graduation work permit?,"You can work full-time while waiting for a PGWP decision if, when you applied, you had a valid study permit, had completed your program, and were eligible to work off campus without a permit","Yes, but only if you meet the eligibility conditions. You can work full-time while IRCC processes your PGWP if you: had a valid study permit when you submitted your application; completed your study program; were eligible to work off campus without a work permit while studying; and did not work more hours than allowed [4][2].
 
-If you live in Quebec, the Ministère de l’Immigration, de la Francisation et de l’Intégration (MIFI) assesses your income instead of IRCC [3].
+To show an employer you can work, provide copies of all of the following: proof you completed your program (official letter from your school or official transcript); a copy of your study permit; a copy of the acknowledgement of receipt from your online PGWP application (if received before your study permit expired); and your WP-EXT for PGWP (IMM 0127 E) letter, if you received one [1].
 
-Your spouse or common-law partner may co-sign the application to combine incomes, but the same proof-of-income requirements apply [2].",yes,
-hc-1104,bc484c96aa2a2088f1d3cda4aaabf80497d6f30f155e12d9f63b0a24bcc41a05,1,I no longer receive immigration loan statements. Why is that?,This can happen if you moved and didn't update your address,"Based on the IRCC documents I have, IRCC will issue a statement of account to a loan recipient once they are informed of the newcomer’s email or home address [5]. If IRCC does not have your current contact information, you would not receive statements.
+You may work only until a decision is made. If your PGWP is refused, you must stop working as soon as IRCC notifies you [1][2][4]. If the conditions above do not apply to you, you must wait until your work permit arrives before starting work; working without authorization is illegal [4].
 
-If you need to update your address or have questions about your loan, you can contact IRCC Collection Services at 1-800-667-7301 (toll-free, Monday to Friday, 8 a.m. to 4 p.m. Eastern Time) or by email at collection@cic.gc.ca [2][5]. You can also ask to review your repayment plan at any time [2][5].
+If you leave and re-enter Canada after applying, you can still work full-time while waiting, but you need a valid visitor visa or eTA to return [5].",yes,
+hc-514,a6981d383c81ee8f653c454266d56fa9b88c13aa7fd1824c998bcf8d942d679c,2,I am an international student in Canada. How can I apply to become a permanent resident?,An Express Entry profile is the first step for skilled workers and doesn't guarantee an invitation,"You can apply for permanent residence through programs such as the Canadian Experience Class, the Federal Skilled Worker Program, or the Provincial Nominee Program [5].
 
-The documents do not cover any other specific reason why statements might stop being sent.",yes,
-hc-1123,d8da3a67ab5b487a96eb76bca27b68adfb66c97508ade3c86b5379bec49f13e7,1,Is there a file size limit for documents I upload to my account?,"Yes, the limit depends on the account: 4 MB per file for the IRCC secure account and the PR Portal, 5 MB for the IRCC Portal","Yes. The limit depends on the application type:
+If you recently graduated, you may qualify for the Canadian Experience Class if you [1]:
+- plan to live outside Quebec;
+- have at least 12 months of full-time (or an equal amount in part-time) work experience in Canada in an occupation at NOC TEER 0, 1, 2, or 3 in the three years before you apply;
+- gained that experience while working legally in Canada after you graduated (work done while you were a student does not count); and
+- meet the required language levels for speaking, reading, writing, and listening.
 
-- Inland refugee claims via the IRCC Portal: 9.6 MB for passport, other travel documents, and Basis of Claim documents; 2 MB for every other document [1].
-- CBSA refugee claims via the IRCC Portal: 9.6 MB for passport, other travel documents, and Basis of Claim documents; 2 MB for every other document [2].
-- Home Care Worker Immigration Pilots – Workers in Canada Stream: 4 MB maximum [3][5].
-- Reunite family members abroad under the One-Year Window of Opportunity (IMM 5578): 4 MB maximum [6].
+You do not have to be working when you apply [1]. Completing an Express Entry profile is the first step to immigrate permanently as a skilled worker [1], and you can use the Come to Canada tool to assess which programs you may qualify for [1].
 
-The documents I have do not give a general file size limit for all IRCC Portal accounts outside these specific programs.",no,
-hc-455,0b7ba84fc50ba77c35c8b32839b3596c276fbd9fd800c3beee92c3754599f10d,2,I got a multiple-entry temporary resident visa to visit a relative in Canada last year. Can I use it to travel to Canada on a business trip?,Bring documents supporting your business visit,"Yes. A multiple-entry temporary resident visa (visitor visa) can be used to travel to Canada for business. There is no separate application or visa category for business visitors—the visitor visa covers all visitors, including those coming to Canada on business.[1] Multiple-entry visas are also issued specifically to make repeat visits easier for business partners or contacts.[1]
+After you graduate, you may be able to apply for a post-graduation work permit (PGWP) to gain Canadian work experience, which may help support your PR application [5]. You can stay in Canada while waiting for a PR decision as long as you maintain valid temporary resident status [5].
 
-If your visa is still valid, you can use it until it expires.[3]
+If you are a Francophone student, the Francophone Minority Communities Student Pilot is another path to PR; you can apply for an open work permit once you have completed your study program and applied for PR [3].
 
-Not covered in the documents: whether your specific visa from last year is still valid or whether border officers will question the change in purpose; you should confirm your visa's validity before travelling.",no,
-m-008,a6133105fe90ce1f3ba5b6346c16cc2203ccb4505b9db09330268db3a07000ba,1,how many hours?,Up to 24 hours a week during a regular academic session,"During regular school terms or semesters, international students can work up to **24 hours per week** off campus [1][3][4][5]. During scheduled breaks (e.g., summer, winter holidays, reading week), they can work **unlimited** hours off campus [1]. If a program has no scheduled breaks, the limit remains **24 hours per week** [1]. Working more than 24 hours per week is a violation of study permit conditions and can result in loss of student status [1].",yes,
-hc-1207,24f934d6b88bf20c44329bafca5c3b5b6fcdbcdc3aeaf06a47d6a47d4e53c641,2,How do I report a scam or a fraud?,"Use IRCC's 'How to report scams, fraud or abuse' page","You can report scams and fraud through these channels, depending on the situation:
+I do not have current processing times; check them using the official tool: https://www.canada.ca/en/immigration-refugees-citizenship/services/application/check-processing-times.html",no,
+hc-1366,e142062f3c5a9c40a5e5dfa4ce0c01a8518248aaace30b05072a88dc6b00153c,1,Can I sponsor a child who is over the age limit for a dependant?,A dependent child must be under 22,"You may be able to sponsor a child over the age limit only if they still qualify as a dependent child under the specific conditions for children aged 22 or older.
 
-- **Online, phone, or text-message scams:** Contact the **Canadian Anti-Fraud Centre (CAFC)**. [1]
-- **If you gave personal or financial information by mistake:** Contact your **local police** or the **Royal Canadian Mounted Police (RCMP)**. [1]
-- **If you are in Canada and it concerns your visa application or immigration status:** You can also contact the **IRCC Client Support Centre** (in addition to the CAFC, local police, or RCMP). [1]
-- **If it concerns Canadian taxes:** Contact the **Canada Revenue Agency**. [1]
-- **Suspicious messages claiming to be from the Government of Canada or IRCC:** Call IRCC to verify the message is legitimate; check that the reply-to email uses an official Government of Canada domain; do not click links or give personal information; report any money lost to your local police if you feel safe doing so; if you are in Canada, use the web form or contact IRCC by phone. [6]",no,
-hc-1558,951a72e206d0168a0d69a124f5b80e9369ad5efba7555e23564f872a70052fcb,2,When and how do I apply urgently for a citizenship certificate?,"Include an explanation letter and supporting documents (for example a ticket, an employer or school letter, a doctor's note)","IRCC may process a citizenship certificate faster in some cases and will review your request to see if it qualifies; even if it qualifies, timing is not guaranteed, incomplete applications will not be processed, and non-qualifying requests are processed normally [1][4][5]. For dual Canadian citizens, urgent processing is available only if you are also a citizen of a visa-exempt country and have proof of air travel to Canada within 6 months after the application date; you may apply online if you qualify or on paper [1]. If you already submitted a paper application from outside Canada/the United States, contact the Canadian embassy, consulate or high commission where you applied and prepare a letter explaining why plus supporting documents [1]. If you submitted a paper application from Canada/the United States or an online application, fill out the web form with your full name, date of birth, email and telephone numbers, a message starting with “Request for urgent processing,” and supporting documents in the correct format [1]. Beyond the dual-citizen rule, the documents do not list all qualifying circumstances; IRCC reviews each request [1].",yes,
-hc-1448,eeee76b82898f7c1ac91f7209ccf1142f95592dd8d662f22bc1150ef7cbad359,1,What does it mean if I’m medically inadmissible for excessive demand reasons?,You may not be allowed to enter or stay in Canada because your health condition might cause an excessive demand on health or social services,"It means your application may be refused because your health condition might cause an excessive demand on health or social services in Canada, based on the results of your immigration medical exam [2].
+- Document [2] states that to sponsor your child, they must qualify as a dependant and meet the age limit and requirements for dependent children.
+- Document [4] explains that a dependant can be over 22 if they have depended on their parents for financial support since before age 22 and are unable to support themselves because of a mental or physical condition.
+- Document [5] provides that a dependent child who is 22 years of age or over on the day they become a permanent resident can be sponsored under the guide for adopted children and other relatives, with a three-year undertaking.
 
-Your condition is considered to cause an excessive demand if either [2]:
+If the child does not meet those dependent-child requirements, the documents do not support sponsoring them as a dependant child.",no,
+m-006,811302525195e8f35ab7f8bda9731dde917b84056e84686a712064578989f307,1,How many hours can international students work off campus?,Up to 24 hours a week during a regular academic session,"During a regular academic session (while classes are in session), eligible international students may work off campus **up to 24 hours per week** [1][6]. Hours can be combined across more than one job as long as study permit conditions are met [1]. If a program has no scheduled breaks, the limit remains 24 hours per week [1].
 
-- the health or social services needed to treat your condition would negatively affect wait times for services in Canada, or
-- the services needed would likely cost more than the excessive demand cost threshold: $144,390 over 5 years (or $28,878 per year) [2].
+During school-scheduled breaks of at least 7 consecutive days (e.g., summer or winter holidays, reading week), they may work **unlimited hours** off campus [1][6]. However, unlimited off-campus work is limited to **180 days total per calendar year** across all scheduled breaks, and back-to-back breaks longer than 150 consecutive days only permit work during the first 150 days [6]. A standalone statutory holiday or long-weekend holiday is not a scheduled break [6].
 
-These rules do not apply to refugees and their dependants, protected persons, and certain sponsored family members such as dependant children, spouses, and common-law partners [2].
+Students may only begin working after starting their study program [3][6], and must hold a valid study permit, be full-time at a DLI in an eligible program of at least six months leading to a degree, diploma or certificate, and continue meeting permit conditions [1][3].",yes,
+hc-223,ddce36d8510b45c76ecb2bfb31bc925113c3e03dfa3174f4a362ca917b513fb2,3,What rights do I have as a live-in caregiver under labour or employment laws?,You have the right to leave an unsatisfactory employer,"Under provincial or territorial employment standards legislation, a live-in caregiver in most provinces and territories is entitled to:
 
-If it applies to you, you may be invited to submit a mitigation plan explaining how needed services will be provided and how you will pay for them [1].",yes,
-hc-1513,c42f0cb0319c12509f5d5690b6fd42f51901eb3316e20d771178ff1f048d2e8d,1,How can I pay for biometrics after I submitted my application?,"If you applied online: pay online, then upload the receipt in your IRCC secure account or with the web form","If you applied **online**, pay the biometrics fee online and upload your receipt in your IRCC secure account or by using the web form. If you applied **on paper**, pay online and upload your receipt using the web form.[1][2]
+- days off each week  
+- statutory holidays  
+- extra pay for overtime work  
+- a salary that meets at least the minimum wage  
 
-If you have not paid yet, IRCC will send you a letter asking you to pay first, and you will receive your biometric instruction letter (BIL) after you pay.[5]",yes,
-hc-007,10570feda23af71c176b3d7dc3ba4ed5d1dd4eba592c44f9e67e729989da6cf9,2,How do I fill out an IRCC application?,"If a question doesn't apply to you, write 'not applicable' or 'N/A'","For Express Entry permanent residence, IRCC will send you a message in your account saying which program you’re invited to apply for and what to do next; the invitation is valid for 60 days only, and you must declare all family members [1]. To fill out the form: sign in to your IRCC secure account, go to “Continue my profile / application, not yet submitted,” and on the row with “application type” as “permanent residency,” choose the blue “Continue application” button [1]. The form asks whether you’ve applied to IRCC before (a full application such as a visa or work permit counts; an Express Entry profile does not) and whether you’ve applied for Express Entry before (answer “yes” only if you submitted a permanent residence application electronically; a profile or invitation alone does not count) [1].
+The employer must find out what these standards are and respect the laws of the province or territory. Caregivers also have the right to be covered under workers’ compensation laws in most provinces and territories if injured on the job.[1] For specifics, you should consult the employment or labour standards where you will be working.[2]",no,
+hc-007,da83d48a5d63190b56530b063de130d2f1f031a5ac4f669617d2b0396487a6c5,2,How do I fill out an IRCC application?,"If a question doesn't apply to you, write 'not applicable' or 'N/A'","Some IRCC forms are “2D barcode forms” with a Validate button at the top and bottom [4].
 
-For IRCC forms with a “Validate” button (“2D barcode forms”): download and open the form in Acrobat Reader 10 or higher, fill it out (checking your application guide if unsure), then click Validate at the top or bottom—you must always do this [6]. If everything is complete, a barcode page appears at the end; if information is missing, the missing fields show in red with a description; if no barcode appears, follow the form’s guidance to fix it [6]. If applying online: do not print the form, do not use the signature panel button, save the form on your computer, upload it to your account, then after uploading all forms click the “Next” button below your uploaded documents, and enter your name and answer a security question as your electronic signature [6].
+- Download and open the form; you need Acrobat Reader 10 or higher [4].
+- Fill out the form. If you are unsure what information to provide, check your application guide [4].
+- Click the “Validate” button — required whether you submit online or by mail [4]. If complete, a barcode page appears at the end of the document. If information is missing, the missing fields are outlined in red with a description. If no barcode appears, find out why and fix the issue [4].
+- For paper forms, validate before printing [3], then print, sign and date the form [3]. For the IMM 0008 package, place the barcode page on top [3]. Complete all sections, answer truthfully, sign, and attach required supporting documents — an incomplete application may be returned [5].
+- If submitting online: do not print the 2D barcode form and do not use the “signature panel” button. Save the form, upload it to your account, click “Next” after uploading all forms, then enter your name and answer a security question — this is your electronic signature [4].",no,
+hc-1485,40bd129dbcde4b72b717a4810eb3c9fc185ccb54b474d83e4c1e3bf4e495576f,2,My application for a visitor visa was refused. Should I apply again?,"Applying again with the same information, even through a representative, will likely not change the decision",You can apply again at any time unless your decision letter says you cannot. You should only apply again if you can include information that you did not include before [3].,yes,
+m-011,b1b16193366bf048fda84176feb406c7743f2e8c0d604cbdf630c21a0a7adcb5,1,and if my wife is doing a 2-year master's?,Yes: a master's program of 16 months or longer makes the spouse eligible (with a valid study permit),"Yes. Starting January 21, 2025, your spouse or common-law partner may be eligible for an open work permit if you (the international student) have a valid study permit and are studying in a master’s degree program of 16 months or longer [1]. A 2-year master’s degree meets that 16-month requirement. With an open work permit, you can work for any employer in Canada except those on the non-compliant list or those that regularly offer striptease, erotic dance, escort services, or erotic massages [1].",yes,
+hc-1534,ef34e19c7e79eb69109ace9ce6944d8d5ef3db576ef9739bb20c403cb1ad01e8,1,My status as a worker has expired and I forgot to renew it. What should I do?,You may be able to restore your status as a worker if you apply within 90 days of losing it,"You should apply to restore your status as soon as possible. If your work permit expired before you applied to extend it, you have 90 days from the expiration date to apply to restore your status. [2] If you do not apply within 90 days, you will be without status and have to leave Canada. [2] Use the guide *Applying to change conditions or extend your stay in Canada as a Worker (IMM 5553)* to apply for any type of work permit or to restore your status. [2] It is illegal to work in Canada without a valid work permit. [2]",yes,
+hc-894,c0e72623dd8cf7d9a09e6fcc3510e0888e83494d038eaa31656714fe709b52eb,2,Who is eligible to take government-funded language classes?,Children and youth learn English and French at school,"Based on the IRCC documents:
 
-The documents do not cover current processing times; use the official tool at https://www.canada.ca/en/immigration-refugees-citizenship/services/application/check-processing-times.html.",no,
-hc-1306,c6aa120b7c86a3247b576839b5696fe2c038b0bc84465ba78f7a6c541c810359,3,Which work permit fees do I have to pay?,"Employers usually pay an LMIA processing fee, or the employer compliance fee if the job is LMIA-exempt","The fees you must pay depend on your situation:
+- Permanent residents are eligible to take government-funded language classes [1].
+- Protected persons are eligible [1].
+- A spouse is eligible if they are a permanent resident or a protected person [1].
+- Temporary workers and temporary students are **not** eligible for Government of Canada funded language classes [2].
+- Refugees in the Blended Visa Office-Referred (BVOR) Program can take government-funded language classes at no cost once in Canada [6].
 
-- **Work permit processing fee:** CAN$155 per person is required for most work permit applications. [1][2][3][4][6]
-- **Open work permit holder fee:** CAN$100 is required **in addition** to the $155 processing fee if you are applying for an open work permit (for example, under the Post-Graduation Work Permit Program or as a Working Holiday participant under IEC). [2][3][5]
-- **Exemption from the CAN$100 fee:** If you are under a removal order and cannot be removed, or you are applying under certain temporary public policies, you pay only the CAN$155 work permit processing fee and must pay **before** you apply online. [1][4]
-- **Restoring status:** If you are out of status or your permit expired, you must also pay the fee to restore temporary resident status. For students, this is CAN$150 plus a new study permit. [2][3]
-- **IEC fees:** The IEC fee depends on your category; the document shows a loading error for the 2027 amount. Working Holiday participants also pay the CAN$100 open work permit holder fee. Young Professionals and International Co-op participants pay no additional applicant fee, but their employer must pay a CAN$230 employer compliance fee. [5]
-- **Biometrics:** You may need to pay a biometric fee if biometrics are required. [2][3][5][6]
+To enrol, you visit a language assessment centre in your city for an English or French skills assessment [3].
 
-The documents do not provide current processing times.",no,
-hc-1186,b5cf7c29ef1a62269bf2014f3a4f29a9755f7a88b6d169f2645920493e67b17d,1,What is the employer compliance fee? How do I pay it?,Employers pay it to hire a temporary worker through the International Mobility Program,"The employer compliance fee is a **CAN$230** fee that an employer must pay when hiring a temporary worker through certain programs, such as the International Mobility Program, IEC Young Professionals or International Co-op (Internship), and the Innovation Stream [1][2][3][6].
+The documents do not cover eligibility for other categories, such as visitors, refugee claimants, or naturalized citizens.",no,
+hc-1164,5cf8ba400e0ffb11090eeb9081f71a34b3d32c4042c3cc1f4de6dfe0ab37f040,2,"If my Express Entry profile expires, will the system keep my information?",You must create and submit a new profile to stay in the pool,"No. When your Express Entry profile expires, it will be removed from the system, and you will get a message in your account. [1]",no,
+hc-1448,9c4cae86a2cd0bd609d44104d651e23a3bdd59f05af705ef047eb32864653a94,1,What does it mean if I’m medically inadmissible for excessive demand reasons?,You may not be allowed to enter or stay in Canada because your health condition might cause an excessive demand on health or social services,"If you are medically inadmissible for excessive demand reasons, it means immigration officials believe your health condition could place an excessive demand on Canada’s health or social services [2]. This is decided based on your immigration medical exam results [2].
 
-**How to pay it:** Pay it through the IRCC **Employer Portal** when you create and submit the offer of employment [1][2][4].  
+Your condition is considered excessive demand if either [2]:
+- The health or social services you need would negatively affect wait times for services in Canada, or
+- The services needed to treat and manage your condition would likely cost more than the excessive demand cost threshold: **$144,390 over 5 years (or $28,878 per year)** [2]
 
-If you are exempt from the fee, in the Employer Portal select **“No, I am exempt from paying fees for this Offer of Employment”** and upload proof (for example, a letter explaining your program, agreement, or LMIA exemption category) in the **“Proof of fee exemption”** field when you submit your offer [4]. Some employers do not need to use the Employer Portal at all (e.g., international missions or consular posts, recognized international organizations, foreign governments, owners/operators of international bridges or tunnels) [4].
+If you are found inadmissible, you can be denied a visa or eTA, refused entry to Canada, or removed from Canada [5].
 
-The documents do not specify a payment method (such as credit card) beyond paying through the Employer Portal.",yes,
-hc-907,5721c0d6cf64a96ba3183b6de87c16f7abe397019b5c878441786a2ab09ce5a3,1,I legally changed my name. How do I change the name on my citizenship certificate or card?,"For an application in progress, use the web form","The documents do not give a single step‑by‑step form, but they list what you must submit depending on where you live and whether the name change involved a Canadian immigration error.
+Before a final decision, you would receive a procedural fairness letter explaining why, and you would have **90 days** to respond with information and evidence [4]. You may also be invited to submit a mitigation plan explaining how you will arrange and pay for needed services [4] [1], but only if it applies to your situation [4].
 
-**If you live in Canada** ([2], [4]):
-- An updated passport or national ID showing the new name (you may use the same copy submitted with the application).
-- A name‑change document issued by a foreign authority that links your previous name to your new name (for example, a foreign marriage certificate; [2] requires an official translation).
-- A document issued by a Canadian province or territory showing the new name (driver’s licence, health card, age of majority card, senior citizen’s ID card, or social service card).
+These rules do **not** apply to refugees, protected persons, or certain sponsored family members such as dependent children, spouses, and common-law partners [2] [6].",yes,
+hc-959,e3d86cc683c778b9a8675f40adb6f844b3643a20a2bffdc5c0bf421bd71d800a,3,I’m working in Canada as a caregiver but I don’t meet the requirements for the caregiver pilots. Can I apply to extend my work permit?,Apply before your current permit expires,"Yes. If you’re working in Canada as a caregiver but didn’t meet the requirements for either pilot, you may be eligible to extend your work permit [2]. Your employer will have to complete some steps first [2], including getting a positive LMIA [1][4]. You may also be able to work temporarily through the Temporary Foreign Worker Program if you’re already in Canada and eligible to apply for a work permit from inside Canada [1].",no,
+m-032,c218160a21d0ca032157ed6ff38232871e4e4de140842f1b3072fa4403bb51b8,1,Can post-secondary teaching and research assistants still use the researcher category in Express Entry?,"No: since November 17, 2026, experience as a teaching and research assistant (NOC 41201) is no longer eligible for the Researchers with Canadian work experience category","No. Effective November 17, 2026, work experience as a Post-secondary teaching and research assistant (NOC 41201) is no longer eligible for the Researchers with Canadian work experience category [1]. NOC 41201 corresponds to post-secondary teaching and research assistants [3], and “Researchers with Canadian work experience” remains a current Express Entry category [4].",yes,
+m-002,5afb9fe05c5368f60c3bdd52a34ba85a4761a232149d092a93f936e03492a154,2,Can you explain the latest IRCC rules regarding extra points if you have a valid job offer and salary?,"Job offer points are 100, 70 or 50 depending on the occupation's median wage (2, 1.5 or 1.3 times the average median wage); 0 if not high-wage","Under the Federal Skilled Worker Program, a valid job offer of at least 1 year from a single Canadian employer can earn you arranged employment points, up to a maximum of 10 points. The offer must be for continuous, paid, full-time work (at least 30 hours per week), non-seasonal, and in TEER category 0, 1, 2 or 3 [5].
 
-**If you live outside Canada** ([1], [2], [3], [4], [6]):
-- A foreign passport or other national authoritative documentation amended to reflect the new name.
-- A document linking your previous name to your new name, such as a foreign marriage certificate (with an official translation) or other foreign legal change‑of‑name document issued by foreign authorities.
-- An authoritative national or state/province‑issued photo ID issued in the country or state/province where you reside, showing the new name (for example, a foreign passport/travel document if you are a dual citizen, or a state/provincial ID card).
+As of November 3, 2026, IRCC changed how points are awarded for valid job offers [6], removed LMIA requirements for all Express Entry job offers [6], and stated that having an LMIA will not give a candidate more Comprehensive Ranking System (CRS) points or profile priority [5]. Job offers may be for existing or new positions and with existing or new employers [5].
 
-**If Canadian officials made an error recording your name** ([1], [2], [3], [4], [6]):
-- Submit a copy of the amendment to your Record of Landing or Confirmation of Permanent Residence, or a letter confirming the name change.
+French-speaking and bilingual candidates are awarded bonus points for language, and a Mobilité Francophone job offer is valid for additional points in Express Entry [2]. A Provincial Nominee Program nomination also gives extra points [1].
 
-**After processing has begun** ([1], [2], [4]):
-- A name change can be made only because of an administrative error by the Department or because you legally changed your name. You will know processing has started when you receive an acknowledgement of receipt letter or email ([4]).
+The documents require a job offer to include pay and deductions [4], but they do not state that a specific salary amount—or a higher salary—earns extra points. That detail is not in the IRCC documents I have.",no,
+hc-1116,4c0aa8994803bb61fd5a86bb43ca8518c8f0081c5719cb9b86352b682a252eb0,2,I am an American citizen. What do I need to enter Canada?,With a valid U.S. passport you don't need a Canadian visa or an eTA,"As an American citizen, what you need to enter Canada includes:
 
-**For adopted persons** ([1], [3], [6]):
-- You cannot request a change of an adopted person’s name after Part 2 of the application has been submitted. If satisfactory name‑change documentation is not provided, the name on the citizenship certificate will be the name listed on the adoption order.
-
-The documents do not cover current processing times; use the official tool: https://www.canada.ca/en/immigration-refugees-citizenship/services/application/check-processing-times.html",no,
-m-003,2f887209f64d5280f7e5955c40b3ef1ede7c6e90496c1f29e6af96bd476b4491,1,"Which TEER and NOC codes are there for these jobs: Cook, Software Developer","Cooks: NOC 63200, TEER 3","Software Developer — TEER category 1, NOC 21232 (Software developers and programmers) [1][2]
-
-Cook — Not in the IRCC documents I have.",no,
-hc-965,05ee1c48f8b42bff89b0da9eccd535ae75a12a10acb7a2a91e3eeebc8d21fe0f,1,I worked in Canada illegally. Can I use that experience to meet the work requirement of the caregiver pilots?,No: work experience counts only if you worked legally in Canada with a work permit,"The caregiver pilots required eligible or qualifying full-time Canadian work experience—6 months per [4] and [6], or 12 months within 36 months of an occupation-restricted open work permit for pre-November 2022 applications per [2] and [3]. The documents also state that, under the pilots, you generally needed an occupation-restricted open work permit and had to work only in the occupation indicated on that permit ([2], [3], [4]).
-
-The IRCC documents I have do not state whether unauthorized or illegal work experience in Canada can be used to meet this work requirement.",no,
-hc-1116,ea682c0acd54a95318fcbb7a6299f45e842164ee0766824949ec49f3cae0c523,1,I am an American citizen. What do I need to enter Canada?,Carry proper identification and meet the basic requirements to enter,"As a U.S. citizen, what you need depends on your citizenship/nationality, how you’re travelling, and the documents you’re carrying [1][2]. IRCC recommends always travelling with a valid passport, the only reliable and universally accepted travel and ID document [1][2]. If you don’t have a valid passport and are **not** travelling by air, you may present identity documents showing your full name, date of birth and citizenship, or a combination of documents if one document doesn’t include all of this [1][2].",yes,
-m-013,853e98937886f13b71513c6115db7ed6a3f83456303a31351ca7e8bf77635f8f,1,I'm visiting Canada and got a job offer. Can I apply for a work permit without leaving?,Most visitors in Canada are not eligible to apply for a work permit from inside Canada,"Based on the IRCC documents:
-
-- Most people **cannot** apply for a work permit from inside Canada. You may apply from within Canada only if you meet a specific situation, such as holding a valid work or study permit, having a spouse/common-law partner or parent with a valid work or study permit, being eligible for a post-graduation work permit with a valid study permit, having a refugee claim, holding a temporary resident permit valid for 6 months or more, or being a CUSMA trader, investor, intra-company transferee or professional, among others. Simply being a visitor in Canada with a job offer is not listed as an eligible situation [2]. The rule for people legally working without a permit expressly excludes business visitors [2].
-- You should apply for a work permit **before** you travel to Canada. Applying at a port of entry is possible only if you are eligible (for example, from a visa-exempt country or are a visa-exempt traveller) and meet additional requirements; if you need a visitor visa, you cannot apply at a port of entry [3].
-
-So, as a visitor with a job offer, you generally cannot apply for a work permit from inside Canada unless you fit one of the listed exceptions.",yes,
-hc-740,2c4204c0055541df7fbbb5c4363bece66b612f98724ce0e3b2d98d29c731b621,1,How do I sign my online application?,Type your name exactly as on your application and answer a security question; this is your electronic signature,"You sign electronically by typing your name in the blue field after reading the statements and checking the “Yes” or “No” buttons; you cannot submit unless you sign [4]. As the principal applicant, you electronically sign for the entire application, including for family members [3][6].",no,
-hc-187,2a2afd8e74dc79778e522a168b9335bd948433d64ed5daa226a569de12e57862,2,I work in Quebec. How can I extend my work permit?,IEC participants follow the IEC extension rules instead,"It depends on your permit type. The IRCC documents I have describe these Quebec paths:
-
-1) Employer-specific work permit in Quebec — A Quebec employer may extend your permit without a new LMIA by submitting only an offer of employment (via the Employer Portal), and you can keep working up to 12 months. The job offer is eligible if the work is in Quebec (it doesn’t matter whether you were previously hired with or without an LMIA). You must have applied for a demande de sélection permanente (invited through the Programme de sélection des travailleurs qualifiés and accepted), already be working for that employer, and your employer-specific permit must: expire on or before December 31, 2026; or have expired but you applied before expiry and maintained status; or have expired between March 13, 2026 and December 31, 2026 while you are out of status. You don’t have to work the same job. [1][6] Starting March 13, 2026, you may be eligible for an LMIA exemption; you must apply to extend/change conditions if your employer wants to extend beyond expiry, substantially change occupation/wages/conditions, or hire you after you worked for a different employer. [6]
-
-2) Quebec skilled worker who applied to the PSTQ — You may get an employer-specific work permit to keep working in Quebec for up to 12 months if you submitted a demande de sélection permanente under the PSTQ, currently hold or recently held an employer-specific permit under IMP/TFWP for a Quebec job, and will work for the same employer in Quebec. [3]
-
-3) Open work permit — You may extend it as long as you’re still eligible to work in Canada with an open work permit. [3] Quebec investors can extend once, for up to 2 years, without a new Quebec Notice of Intent to Select, using IMM 5710 (Question 1: “Open Work Permit”; Question 4 job title: “T10 Quebec Investors”). [2] The investor extension is available only once you have a valid CSQ (or one that was valid when you applied for PR and PR is still processing). [4]
-
-4) Live-in Caregiver Program — If your permit expired before you applied, you must apply within 90 days to restore temporary resident status and for a new work permit, paying the restoration fee plus the work permit fee, and submit your employer’s new LMIA. If you keep the same employer, also submit an employer letter (full time; last day), an updated/extended signed contract, and a CAQ attestation if you work in Quebec. [5]
-
-If your situation isn’t described above, it is not in the IRCC documents I have.",no,
+* **Valid passport (recommended):** It is recommended that you always travel with a valid passport, as it is the only reliable and universally accepted travel and ID document [1], [3].
+* **Alternative ID (when not travelling by air):** If you do not have a valid passport and are **not** travelling by air, you can present an identity document (or a combination of documents) showing your [1], [3]:
+  * full name [1], [3]
+  * date of birth [1], [3]
+  * citizenship [1], [3]
+* **Basic entry requirements:** You must carry proper identification and meet the basic requirements to enter Canada [4]. (The documents I have do not list what those basic requirements are.)
+* **If you are an American-Canadian dual citizen:** You can travel with a valid Canadian or U.S. passport [2], [5] and do not need a Canadian passport, visa, or eTA to fly to Canada with a valid U.S. passport [4]. However, if you travel with a U.S. passport, you must also carry identification showing your Canadian citizenship [2].",yes,
+hc-1104,194b0ea5767991fce7cc3520116a8807e4d472b7e8bc81754f34112b82f89d7b,2,I no longer receive immigration loan statements. Why is that?,Contact IRCC-Finance (toll free 1-800-667-7301) to update your address or ask about statements,"You stop receiving monthly immigration loan statements once your loan has been paid in full, because statements of account are sent each month until the loan is paid off [2]. If you believe you still owe money or your contact details have changed, contact IRCC at 1-800-667-7301 or collection@cic.gc.ca to provide your current information [2].",yes,
+hc-255,5e2e0c12f05c7ca14c4d112f7a28439ae79b2a03572d87c3cea1d541b3b6b346,2,Will the time I worked under any work permit help me get permanent residence under the Live-in Caregiver Program?,You must have applied to the program from outside Canada and been approved before entering,"No. Only work experience gained under the Live-in Caregiver Program counts: 24 months of authorized full-time live-in employment, or 3,900 hours of authorized full-time employment (up to 390 hours of overtime may be included), acquired within four years of your date of arrival in Canada [5]. A live-in caregiver can apply for permanent residence after working in the LCP for 2 years or completing 3,900 hours of work [3]. Periods of unemployment, extended time outside Canada, work outside Canada, and live-out caregiver work do not count [5].",no,

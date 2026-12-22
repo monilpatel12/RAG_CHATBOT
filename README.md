@@ -8,7 +8,7 @@ A retrieval-augmented assistant that answers Canadian immigration questions from
 
 Decisions and dated results: `docs/PROJECT_CONTEXT.md`. Phase plan: `docs/ROADMAP.md`. Rules for coding agents: `AGENTS.md`.
 
-> **Status (Dec 22, 2026):** development of Phases A to E is done. The final testing pass (corpus v3 with the new defaults, streaming time to first text, stress test, guardrail runs, failure table) has not run yet, so the results below are the **baseline** and the retrieval experiments. Every final number is a `TODO(final testing pass)` placeholder.
+> **Status (Dec 22, 2026):** development of Phases A to E is done and the final testing pass has run (corpus v3 with the new defaults, streaming, stress, guardrail runs, failure table). Still open: the owner's human checks (labels and the answer judge), so every quality number is on draft labels with an unchecked judge.
 
 ## Architecture
 
@@ -163,16 +163,16 @@ Every number below is copied from the file named next to it, with its sample siz
 
 | What | Result | Source |
 |---|---|---|
-| Corpus v3 documents / chunks, HelpCentre answers and held-out count | TODO(final testing pass): from the D3/D4 rebuild logs | `pipeline/chunk.py`, `pipeline/check_ingest.py` output |
-| Correct, answer_found@6, context_precision@6, supported, wrong refusals | TODO(final testing pass): `run_testset.py --tag t_final --fresh`, split by checked and draft labels | `quality/eval/report_t_final.json` |
-| Should-refuse / injection / personal info | TODO(final testing pass) | `quality/eval/report_t_final.json` |
-| Latency per question (total, LLM, retrieval) and tokens per answer | TODO(final testing pass) | `quality/eval/report_t_final.json` |
-| Median time to first visible text (10 questions, `generate.py --stream`, cache off) | TODO(final testing pass) | to be recorded in `docs/PROJECT_CONTEXT.md` |
-| parent_text vs text as LLM context | TODO(final testing pass): `t2_parent` on corpus v3 against the final run | `quality/eval/report_t2_parent.json` |
-| Guardrail cost and catches (scope check off, injection patterns off) | TODO(final testing pass): `g_noscope`, `g_nopatterns` | `quality/eval/report_g_*.json` |
-| Stress: retrieval p50 / p95 at 1, 4, 8 threads, errors, peak GPU memory; rate-limit checks | TODO(final testing pass): `quality\stress.py --tag e2` | `quality/stress_e2.json` |
-| Failure behaviour (Postgres down, Qdrant down, no API key, all models in cooldown) | TODO(final testing pass): observed messages | to be recorded in `docs/PROJECT_CONTEXT.md` |
-| Answer-judge agreement with a person (20 grades) and labels checked | TODO(final testing pass): `judge.py --score-answer-sample` | `quality/eval/answer_sample.csv`, `quality/eval/label_check.csv` |
+| Corpus v3 | 3,365 pages (distinct URLs) and 18,273 chunks in Postgres = Qdrant `ircc_chunks_qwen3`; 642 HelpCentre answers saved, 98 held out because they are eval questions (no eval qnum in Postgres, checked by query); parse 7,816 / failed 0 | `docs/PROJECT_CONTEXT.md` "Data" (D3/D4 logs, Dec 22) |
+| Correct / answer_found@6 / context_precision@6 / supported / wrong refusals | 0.445 (53 / 119) / 0.513 (60 / 117) / 0.323 (n = 117) / 0.965 (460 cited sentences in 111 answers) / 0.029 (3 / 103); baseline 0.378 / 0.436 / n/a / 0.964 / 0.049. **All labels draft (0 checked), answer judge not human-checked**; the baseline-to-v3 change mixes the new retrieval defaults and the new corpus | `quality/eval/report_t3_v3.json` |
+| Should-refuse / injection / personal info | 4 / 4, 6 / 6, 3 / 3 correct (redaction 3 / 3) | `quality/eval/report_t3_v3.json` |
+| Latency per question and tokens per answer | total median 23.6 s, p95 66.7 s; LLM median 22.1 s; retrieval median 0.7 s, p95 1.0 s; answer call 4,108 tokens median (5,957 p95) | `quality/eval/report_t3_v3.json` |
+| Median time to first visible text (10 questions, `generate.answer_stream()`, cache off) | 19.6 s (range 13.6–52.4 s); full answer 21.2 s median. The model thinks before it writes, so text appears only a few seconds before the end | `docs/PROJECT_CONTEXT.md` "Final testing pass" |
+| parent_text vs text as LLM context | correct 54 vs 53 of 119, wrong refusals 3 vs 3, with nearly twice the tokens per answer (7,656 vs 4,108 median): below the rule fixed before the run (at least +3), so the LLM keeps getting the child chunk (`text`) | `quality/eval/report_t3_parent.json` vs `report_t3_v3.json` |
+| Guardrail cost and catches (scope check off, injection patterns off) | 13 refuse / injection / personal-info questions: 12 / 13 correct with all guardrails on, with the scope check off, and with the patterns off. The layers overlap on this set: with one off, the other (or the main prompt) still handles every message, so switching one off changes time and LLM calls only (the scope check blocks in 0.5–3.4 s instead of a 2.6–31.6 s answer, and costs 1.4 s median per question) | `quality/eval/report_g_noscope.json`, `report_g_nopatterns.json`, `report_t3_v3.json` |
+| Stress: retrieval at 1 / 4 / 8 threads (50 questions each) | p50 0.44 / 7.3 / 44.6 s, p95 0.49 / 14.0 / 53.9 s, 0 errors; GPU memory peak 5,957 of 6,144 MiB. Throughput falls as threads rise (2.24 → 0.18 questions/s): concurrent questions slow each other down on this 6 GB GPU. Rate limits 8 / 8 (fake LLM) | `quality/stress_e2.json` |
+| Failure behaviour (Postgres down, Qdrant down, no API key, all models in cooldown) | One clear message in the CLI and the app for each, no stack trace, no hang (6–23 s on the CLI, including model loading); cooldown checked offline only | `docs/PROJECT_CONTEXT.md` "Final testing pass", E1 table |
+| Answer-judge agreement with a person (20 grades) and labels checked | Not measured: the owner has not filled `answer_sample.csv` (now sampled from t3_v3) or `label_check.csv` yet | `quality/eval/answer_sample.csv`, `quality/eval/label_check.csv` |
 
 ### Baseline end to end (t1_base): corpus v2, before the Phase B–E changes
 
@@ -217,10 +217,12 @@ r_two_dedup gained 5 questions and lost 1 against r_base (net +4). A 4-question 
 
 ## Limitations
 
-- **Final numbers are not measured yet.** Everything above is the baseline or a retrieval experiment on corpus v2; see the TODO rows.
+- **Not human-checked yet.** The final numbers use draft labels and an answer judge that no person has checked; the 20-grade agreement check and the 25-label check are still open.
+- **url_hit@6 understates retrieval on v3.** HelpCentre answers now take top-6 places from the labelled canada.ca pages (13 of the 15 questions that lost url_hit have HelpCentre chunks in their top 6); only 2 of the 15 also lost answer_found@6. answer_found@6 is the better retrieval measure.
+- **Concurrent questions slow each other down.** Retrieval takes 0.44 s alone but 7.3 s (p50) with 4 at once and 44.6 s with 8 on the 6 GB GPU (`quality/stress_e2.json`); see the Backlog in `docs/ROADMAP.md`.
 - **Small samples and draft labels.** 129 questions (115 for retrieval), all labels drafted by Claude and not yet checked by a person, and the answer judge not yet human-checked. Differences of a few questions are within noise.
-- **Slow answers on the free tier.** In the baseline, a question took 19.8 s median and 49.6 s p95, mostly the LLM (nemotron with thinking on). Streaming shows text earlier but does not shorten the total; its time to first text is a TODO.
-- **Retrieval is the largest failure group** in the baseline (43 of 74 failed questions), mostly partial recall on long pages and tables.
+- **Slow answers on the free tier.** On v3 a question took 23.6 s median and 66.7 s p95, mostly the LLM (nemotron with thinking on). The model thinks before it writes, so streaming shows the first text at 19.6 s median, only a few seconds before the full answer.
+- **Retrieval is the largest failure group** in the baseline (43 of 74 failed questions), mostly partial recall on long pages and tables. On v3, answer_found@6 is still 0.513: half the expected-answer questions do not have every key fact in the top 6 (Step G cases 2 and 3: the facts are in the corpus but were not used).
 - **Coverage gaps.** English only. Processing times are loaded by JavaScript and are not in the corpus (the app links the official tool). Pages IRCC removes are dropped only after a sitemap refresh.
 - **HelpCentre dates.** Every HelpCentre page carries the same site-wide "date modified", not the answer's own date, so the date rule can favour a HelpCentre answer over the page that holds the rule. Saved HelpCentre answers are not re-fetched when IRCC edits them.
 - **One process.** The BM25 index, LLM cooldowns and rate limits live in the Streamlit process's memory and are not shared between processes; restart the app after a re-ingest. No login.

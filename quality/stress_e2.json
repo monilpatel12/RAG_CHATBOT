@@ -1,0 +1,990 @@
+{
+  "tag": "e2",
+  "created": "2026-12-22T18:54:27+00:00",
+  "rate_limits": {
+    "app_constants": {
+      "MAX_QUESTIONS_PER_MINUTE": 5,
+      "MAX_QUESTIONS_PER_MINUTE_ALL": 20,
+      "RATE_WINDOW_SECONDS": 60,
+      "RATE_LIMIT_MESSAGE": "Too many questions at once. Please wait a minute."
+    },
+    "fake_llm_calls": 22,
+    "seconds": 5.969000000004598,
+    "checks": [
+      {
+        "ok": true,
+        "check": "one session: 5 answered, question 6 blocked (got [False, False, False, False, False, True])"
+      },
+      {
+        "ok": true,
+        "check": "blocked question never reached the LLM (5 calls)"
+      },
+      {
+        "ok": true,
+        "check": "process: 20 answered over 3 new sessions + the first (got 20)"
+      },
+      {
+        "ok": true,
+        "check": "process: question 21 from a new session (session 5) blocked"
+      },
+      {
+        "ok": true,
+        "check": "LLM calls = process limit (20 of 20)"
+      },
+      {
+        "ok": true,
+        "check": "checks above ran inside one window (6.0 s < 60 s)"
+      },
+      {
+        "ok": true,
+        "check": "after the window: the first session may ask again"
+      },
+      {
+        "ok": true,
+        "check": "after the window: a new session may ask again"
+      }
+    ],
+    "passed": true
+  },
+  "retrieval": {
+    "questions": {
+      "file": "quality/eval/testset.json",
+      "version": 1,
+      "rule": "first N with expected \"answer\" and no \"turns\", file order",
+      "eligible": 115,
+      "n": 50,
+      "ids": [
+        "hc-007",
+        "hc-024",
+        "hc-030",
+        "hc-041",
+        "hc-047",
+        "hc-056",
+        "hc-063",
+        "hc-065",
+        "hc-074",
+        "hc-1012",
+        "hc-1016",
+        "hc-1017",
+        "hc-1021",
+        "hc-1022",
+        "hc-1042",
+        "hc-1076",
+        "hc-1092",
+        "hc-1104",
+        "hc-1116",
+        "hc-1123",
+        "hc-1135",
+        "hc-1136",
+        "hc-1164",
+        "hc-1181",
+        "hc-1186",
+        "hc-1201",
+        "hc-1207",
+        "hc-1222",
+        "hc-1234",
+        "hc-1260",
+        "hc-1304",
+        "hc-1306",
+        "hc-1326",
+        "hc-1327",
+        "hc-1366",
+        "hc-1380",
+        "hc-1403",
+        "hc-1405",
+        "hc-1446",
+        "hc-1448",
+        "hc-1463",
+        "hc-1477",
+        "hc-1485",
+        "hc-1513",
+        "hc-1520",
+        "hc-1523",
+        "hc-1534",
+        "hc-1558",
+        "hc-1560",
+        "hc-1562"
+      ]
+    },
+    "threads": [
+      1,
+      4,
+      8
+    ],
+    "warm_up_seconds": 14.959824699995806,
+    "warm_up_queries": 3,
+    "gpu_before_warm_up": {
+      "mb": [
+        333
+      ],
+      "error": null
+    },
+    "gpu_after_warm_up": {
+      "mb": [
+        5794
+      ],
+      "error": null
+    },
+    "levels": [
+      {
+        "threads": 1,
+        "calls": 50,
+        "ok": 50,
+        "wall_seconds": 22.290203000004112,
+        "throughput_per_second": 2.2431379382229393,
+        "latency_seconds": {
+          "p50": 0.44197505000192905,
+          "p95": 0.48885475500246683,
+          "max": 0.6372001999989152
+        },
+        "errors": {
+          "count": 0,
+          "by_type": {},
+          "first": null
+        },
+        "empty_results": 0,
+        "gpu": {
+          "peak_mb": [
+            5813
+          ],
+          "peak_mb_max": 5813,
+          "samples": 70,
+          "error": null
+        },
+        "per_call": [
+          {
+            "id": "hc-007",
+            "seconds": 0.44485460000578314,
+            "error_type": null
+          },
+          {
+            "id": "hc-024",
+            "seconds": 0.4417422000042279,
+            "error_type": null
+          },
+          {
+            "id": "hc-030",
+            "seconds": 0.4697782000002917,
+            "error_type": null
+          },
+          {
+            "id": "hc-041",
+            "seconds": 0.4604844999994384,
+            "error_type": null
+          },
+          {
+            "id": "hc-047",
+            "seconds": 0.4178258000029018,
+            "error_type": null
+          },
+          {
+            "id": "hc-056",
+            "seconds": 0.4134663999939221,
+            "error_type": null
+          },
+          {
+            "id": "hc-063",
+            "seconds": 0.43849349999800324,
+            "error_type": null
+          },
+          {
+            "id": "hc-065",
+            "seconds": 0.48006409999652533,
+            "error_type": null
+          },
+          {
+            "id": "hc-074",
+            "seconds": 0.4711323000010452,
+            "error_type": null
+          },
+          {
+            "id": "hc-1012",
+            "seconds": 0.48511909999797354,
+            "error_type": null
+          },
+          {
+            "id": "hc-1016",
+            "seconds": 0.42691759999434,
+            "error_type": null
+          },
+          {
+            "id": "hc-1017",
+            "seconds": 0.44433869999920717,
+            "error_type": null
+          },
+          {
+            "id": "hc-1021",
+            "seconds": 0.4919112000061432,
+            "error_type": null
+          },
+          {
+            "id": "hc-1022",
+            "seconds": 0.4407054000039352,
+            "error_type": null
+          },
+          {
+            "id": "hc-1042",
+            "seconds": 0.4264352999962284,
+            "error_type": null
+          },
+          {
+            "id": "hc-1076",
+            "seconds": 0.3263946999941254,
+            "error_type": null
+          },
+          {
+            "id": "hc-1092",
+            "seconds": 0.4359234000003198,
+            "error_type": null
+          },
+          {
+            "id": "hc-1104",
+            "seconds": 0.4367015000025276,
+            "error_type": null
+          },
+          {
+            "id": "hc-1116",
+            "seconds": 0.45017920000100276,
+            "error_type": null
+          },
+          {
+            "id": "hc-1123",
+            "seconds": 0.43764609999925597,
+            "error_type": null
+          },
+          {
+            "id": "hc-1135",
+            "seconds": 0.4185113999992609,
+            "error_type": null
+          },
+          {
+            "id": "hc-1136",
+            "seconds": 0.42085600000427803,
+            "error_type": null
+          },
+          {
+            "id": "hc-1164",
+            "seconds": 0.4250995999973384,
+            "error_type": null
+          },
+          {
+            "id": "hc-1181",
+            "seconds": 0.44220789999963017,
+            "error_type": null
+          },
+          {
+            "id": "hc-1186",
+            "seconds": 0.4175643999988097,
+            "error_type": null
+          },
+          {
+            "id": "hc-1201",
+            "seconds": 0.39164209999580635,
+            "error_type": null
+          },
+          {
+            "id": "hc-1207",
+            "seconds": 0.41156559999944875,
+            "error_type": null
+          },
+          {
+            "id": "hc-1222",
+            "seconds": 0.4491078999999445,
+            "error_type": null
+          },
+          {
+            "id": "hc-1234",
+            "seconds": 0.480264800004079,
+            "error_type": null
+          },
+          {
+            "id": "hc-1260",
+            "seconds": 0.45120930000121007,
+            "error_type": null
+          },
+          {
+            "id": "hc-1304",
+            "seconds": 0.6372001999989152,
+            "error_type": null
+          },
+          {
+            "id": "hc-1306",
+            "seconds": 0.45119240000349237,
+            "error_type": null
+          },
+          {
+            "id": "hc-1326",
+            "seconds": 0.45097149999492103,
+            "error_type": null
+          },
+          {
+            "id": "hc-1327",
+            "seconds": 0.4334517000024789,
+            "error_type": null
+          },
+          {
+            "id": "hc-1366",
+            "seconds": 0.4516762999992352,
+            "error_type": null
+          },
+          {
+            "id": "hc-1380",
+            "seconds": 0.41333180000219727,
+            "error_type": null
+          },
+          {
+            "id": "hc-1403",
+            "seconds": 0.4135163000028115,
+            "error_type": null
+          },
+          {
+            "id": "hc-1405",
+            "seconds": 0.45455150000634603,
+            "error_type": null
+          },
+          {
+            "id": "hc-1446",
+            "seconds": 0.43877380000049016,
+            "error_type": null
+          },
+          {
+            "id": "hc-1448",
+            "seconds": 0.4808093999963603,
+            "error_type": null
+          },
+          {
+            "id": "hc-1463",
+            "seconds": 0.5267744000011589,
+            "error_type": null
+          },
+          {
+            "id": "hc-1477",
+            "seconds": 0.46597789999941597,
+            "error_type": null
+          },
+          {
+            "id": "hc-1485",
+            "seconds": 0.4594364999938989,
+            "error_type": null
+          },
+          {
+            "id": "hc-1513",
+            "seconds": 0.4412469000017154,
+            "error_type": null
+          },
+          {
+            "id": "hc-1520",
+            "seconds": 0.44913520000409335,
+            "error_type": null
+          },
+          {
+            "id": "hc-1523",
+            "seconds": 0.4246696999980486,
+            "error_type": null
+          },
+          {
+            "id": "hc-1534",
+            "seconds": 0.42438229999970645,
+            "error_type": null
+          },
+          {
+            "id": "hc-1558",
+            "seconds": 0.4220287999996799,
+            "error_type": null
+          },
+          {
+            "id": "hc-1560",
+            "seconds": 0.4497214000002714,
+            "error_type": null
+          },
+          {
+            "id": "hc-1562",
+            "seconds": 0.4496142999996664,
+            "error_type": null
+          }
+        ],
+        "differs_from_first_level": null
+      },
+      {
+        "threads": 4,
+        "calls": 50,
+        "ok": 50,
+        "wall_seconds": 105.78275179999764,
+        "throughput_per_second": 0.472666849266074,
+        "latency_seconds": {
+          "p50": 7.332671599997411,
+          "p95": 14.03908076999942,
+          "max": 14.210359099997731
+        },
+        "errors": {
+          "count": 0,
+          "by_type": {},
+          "first": null
+        },
+        "empty_results": 0,
+        "gpu": {
+          "peak_mb": [
+            5940
+          ],
+          "peak_mb_max": 5940,
+          "samples": 273,
+          "error": null
+        },
+        "per_call": [
+          {
+            "id": "hc-007",
+            "seconds": 12.643863899997086,
+            "error_type": null
+          },
+          {
+            "id": "hc-024",
+            "seconds": 12.396087199995236,
+            "error_type": null
+          },
+          {
+            "id": "hc-030",
+            "seconds": 12.154198100004578,
+            "error_type": null
+          },
+          {
+            "id": "hc-041",
+            "seconds": 13.002593400000478,
+            "error_type": null
+          },
+          {
+            "id": "hc-047",
+            "seconds": 12.422458099994401,
+            "error_type": null
+          },
+          {
+            "id": "hc-056",
+            "seconds": 13.322413200003211,
+            "error_type": null
+          },
+          {
+            "id": "hc-063",
+            "seconds": 13.13297440000315,
+            "error_type": null
+          },
+          {
+            "id": "hc-065",
+            "seconds": 12.67134359999909,
+            "error_type": null
+          },
+          {
+            "id": "hc-074",
+            "seconds": 6.735179900002549,
+            "error_type": null
+          },
+          {
+            "id": "hc-1012",
+            "seconds": 5.797851399998763,
+            "error_type": null
+          },
+          {
+            "id": "hc-1016",
+            "seconds": 5.751143999994383,
+            "error_type": null
+          },
+          {
+            "id": "hc-1017",
+            "seconds": 5.696618299996771,
+            "error_type": null
+          },
+          {
+            "id": "hc-1021",
+            "seconds": 2.8688478999974905,
+            "error_type": null
+          },
+          {
+            "id": "hc-1022",
+            "seconds": 2.8311420000027283,
+            "error_type": null
+          },
+          {
+            "id": "hc-1042",
+            "seconds": 2.829224900000554,
+            "error_type": null
+          },
+          {
+            "id": "hc-1076",
+            "seconds": 2.8269548999960534,
+            "error_type": null
+          },
+          {
+            "id": "hc-1092",
+            "seconds": 12.66232289999607,
+            "error_type": null
+          },
+          {
+            "id": "hc-1104",
+            "seconds": 12.54660189999413,
+            "error_type": null
+          },
+          {
+            "id": "hc-1116",
+            "seconds": 12.546755000003031,
+            "error_type": null
+          },
+          {
+            "id": "hc-1123",
+            "seconds": 12.541223100000934,
+            "error_type": null
+          },
+          {
+            "id": "hc-1135",
+            "seconds": 7.492781799999648,
+            "error_type": null
+          },
+          {
+            "id": "hc-1136",
+            "seconds": 7.515194200001133,
+            "error_type": null
+          },
+          {
+            "id": "hc-1164",
+            "seconds": 7.373585100001947,
+            "error_type": null
+          },
+          {
+            "id": "hc-1181",
+            "seconds": 7.510222100005194,
+            "error_type": null
+          },
+          {
+            "id": "hc-1186",
+            "seconds": 7.140702999997302,
+            "error_type": null
+          },
+          {
+            "id": "hc-1201",
+            "seconds": 7.3507535999960965,
+            "error_type": null
+          },
+          {
+            "id": "hc-1207",
+            "seconds": 7.314589599998726,
+            "error_type": null
+          },
+          {
+            "id": "hc-1222",
+            "seconds": 7.287618399997882,
+            "error_type": null
+          },
+          {
+            "id": "hc-1234",
+            "seconds": 14.024868000000424,
+            "error_type": null
+          },
+          {
+            "id": "hc-1260",
+            "seconds": 14.201645799999824,
+            "error_type": null
+          },
+          {
+            "id": "hc-1304",
+            "seconds": 14.210359099997731,
+            "error_type": null
+          },
+          {
+            "id": "hc-1306",
+            "seconds": 14.050709399998595,
+            "error_type": null
+          },
+          {
+            "id": "hc-1326",
+            "seconds": 5.3579083000004175,
+            "error_type": null
+          },
+          {
+            "id": "hc-1327",
+            "seconds": 5.1673559000046225,
+            "error_type": null
+          },
+          {
+            "id": "hc-1366",
+            "seconds": 5.064856100005272,
+            "error_type": null
+          },
+          {
+            "id": "hc-1380",
+            "seconds": 5.025962599997001,
+            "error_type": null
+          },
+          {
+            "id": "hc-1403",
+            "seconds": 5.187349400002859,
+            "error_type": null
+          },
+          {
+            "id": "hc-1405",
+            "seconds": 5.08043280000129,
+            "error_type": null
+          },
+          {
+            "id": "hc-1446",
+            "seconds": 5.178289299998141,
+            "error_type": null
+          },
+          {
+            "id": "hc-1448",
+            "seconds": 5.126694400001725,
+            "error_type": null
+          },
+          {
+            "id": "hc-1463",
+            "seconds": 4.728545799996937,
+            "error_type": null
+          },
+          {
+            "id": "hc-1477",
+            "seconds": 5.742259200000262,
+            "error_type": null
+          },
+          {
+            "id": "hc-1485",
+            "seconds": 5.6958273999989615,
+            "error_type": null
+          },
+          {
+            "id": "hc-1513",
+            "seconds": 5.63997909999307,
+            "error_type": null
+          },
+          {
+            "id": "hc-1520",
+            "seconds": 12.588640900001337,
+            "error_type": null
+          },
+          {
+            "id": "hc-1523",
+            "seconds": 11.664980000001378,
+            "error_type": null
+          },
+          {
+            "id": "hc-1534",
+            "seconds": 11.664964099996723,
+            "error_type": null
+          },
+          {
+            "id": "hc-1558",
+            "seconds": 11.506876600004034,
+            "error_type": null
+          },
+          {
+            "id": "hc-1560",
+            "seconds": 2.5228432000003522,
+            "error_type": null
+          },
+          {
+            "id": "hc-1562",
+            "seconds": 2.5311639999999898,
+            "error_type": null
+          }
+        ],
+        "differs_from_first_level": {
+          "count": 0,
+          "ids": []
+        }
+      },
+      {
+        "threads": 8,
+        "calls": 50,
+        "ok": 50,
+        "wall_seconds": 282.1600139000002,
+        "throughput_per_second": 0.17720441429280764,
+        "latency_seconds": {
+          "p50": 44.63849150000169,
+          "p95": 53.86877149499924,
+          "max": 53.873438999995415
+        },
+        "errors": {
+          "count": 0,
+          "by_type": {},
+          "first": null
+        },
+        "empty_results": 0,
+        "gpu": {
+          "peak_mb": [
+            5957
+          ],
+          "peak_mb_max": 5957,
+          "samples": 845,
+          "error": null
+        },
+        "per_call": [
+          {
+            "id": "hc-007",
+            "seconds": 53.873438999995415,
+            "error_type": null
+          },
+          {
+            "id": "hc-024",
+            "seconds": 53.87103339999885,
+            "error_type": null
+          },
+          {
+            "id": "hc-030",
+            "seconds": 53.87031719999504,
+            "error_type": null
+          },
+          {
+            "id": "hc-041",
+            "seconds": 53.863491799995245,
+            "error_type": null
+          },
+          {
+            "id": "hc-047",
+            "seconds": 53.86688230000436,
+            "error_type": null
+          },
+          {
+            "id": "hc-056",
+            "seconds": 53.85682440000528,
+            "error_type": null
+          },
+          {
+            "id": "hc-063",
+            "seconds": 53.84760680000181,
+            "error_type": null
+          },
+          {
+            "id": "hc-065",
+            "seconds": 53.83707510000386,
+            "error_type": null
+          },
+          {
+            "id": "hc-074",
+            "seconds": 43.76171440000326,
+            "error_type": null
+          },
+          {
+            "id": "hc-1012",
+            "seconds": 41.56417860000511,
+            "error_type": null
+          },
+          {
+            "id": "hc-1016",
+            "seconds": 42.108105200000864,
+            "error_type": null
+          },
+          {
+            "id": "hc-1017",
+            "seconds": 43.43467110000347,
+            "error_type": null
+          },
+          {
+            "id": "hc-1021",
+            "seconds": 43.757425100004184,
+            "error_type": null
+          },
+          {
+            "id": "hc-1022",
+            "seconds": 43.68123110000306,
+            "error_type": null
+          },
+          {
+            "id": "hc-1042",
+            "seconds": 36.604524199996376,
+            "error_type": null
+          },
+          {
+            "id": "hc-1076",
+            "seconds": 43.845603000001574,
+            "error_type": null
+          },
+          {
+            "id": "hc-1092",
+            "seconds": 48.74435230000381,
+            "error_type": null
+          },
+          {
+            "id": "hc-1104",
+            "seconds": 48.841826100004255,
+            "error_type": null
+          },
+          {
+            "id": "hc-1116",
+            "seconds": 45.76113189999887,
+            "error_type": null
+          },
+          {
+            "id": "hc-1123",
+            "seconds": 46.978890900005354,
+            "error_type": null
+          },
+          {
+            "id": "hc-1135",
+            "seconds": 45.87140960000397,
+            "error_type": null
+          },
+          {
+            "id": "hc-1136",
+            "seconds": 47.467990199998894,
+            "error_type": null
+          },
+          {
+            "id": "hc-1164",
+            "seconds": 47.84536569999909,
+            "error_type": null
+          },
+          {
+            "id": "hc-1181",
+            "seconds": 47.94370650000201,
+            "error_type": null
+          },
+          {
+            "id": "hc-1186",
+            "seconds": 46.27226089999749,
+            "error_type": null
+          },
+          {
+            "id": "hc-1201",
+            "seconds": 48.94709909999801,
+            "error_type": null
+          },
+          {
+            "id": "hc-1207",
+            "seconds": 47.9924600000013,
+            "error_type": null
+          },
+          {
+            "id": "hc-1222",
+            "seconds": 47.21925460000057,
+            "error_type": null
+          },
+          {
+            "id": "hc-1234",
+            "seconds": 45.86301850000018,
+            "error_type": null
+          },
+          {
+            "id": "hc-1260",
+            "seconds": 46.44878050000261,
+            "error_type": null
+          },
+          {
+            "id": "hc-1304",
+            "seconds": 45.36351339999965,
+            "error_type": null
+          },
+          {
+            "id": "hc-1306",
+            "seconds": 43.65987360000145,
+            "error_type": null
+          },
+          {
+            "id": "hc-1326",
+            "seconds": 44.574169799998344,
+            "error_type": null
+          },
+          {
+            "id": "hc-1327",
+            "seconds": 40.34201539999776,
+            "error_type": null
+          },
+          {
+            "id": "hc-1366",
+            "seconds": 39.516803299993626,
+            "error_type": null
+          },
+          {
+            "id": "hc-1380",
+            "seconds": 39.6301209000012,
+            "error_type": null
+          },
+          {
+            "id": "hc-1403",
+            "seconds": 39.732831699999224,
+            "error_type": null
+          },
+          {
+            "id": "hc-1405",
+            "seconds": 35.99810740000248,
+            "error_type": null
+          },
+          {
+            "id": "hc-1446",
+            "seconds": 38.57346680000046,
+            "error_type": null
+          },
+          {
+            "id": "hc-1448",
+            "seconds": 36.86577650000254,
+            "error_type": null
+          },
+          {
+            "id": "hc-1463",
+            "seconds": 38.74833519999811,
+            "error_type": null
+          },
+          {
+            "id": "hc-1477",
+            "seconds": 44.86400290000165,
+            "error_type": null
+          },
+          {
+            "id": "hc-1485",
+            "seconds": 38.737720099998114,
+            "error_type": null
+          },
+          {
+            "id": "hc-1513",
+            "seconds": 44.70281320000504,
+            "error_type": null
+          },
+          {
+            "id": "hc-1520",
+            "seconds": 44.0945200999995,
+            "error_type": null
+          },
+          {
+            "id": "hc-1523",
+            "seconds": 42.769902699998056,
+            "error_type": null
+          },
+          {
+            "id": "hc-1534",
+            "seconds": 40.14321989999735,
+            "error_type": null
+          },
+          {
+            "id": "hc-1558",
+            "seconds": 36.9132957000038,
+            "error_type": null
+          },
+          {
+            "id": "hc-1560",
+            "seconds": 15.88280350000423,
+            "error_type": null
+          },
+          {
+            "id": "hc-1562",
+            "seconds": 14.672224200003257,
+            "error_type": null
+          }
+        ],
+        "differs_from_first_level": {
+          "count": 0,
+          "ids": []
+        }
+      }
+    ],
+    "settings": {
+      "EMBEDDING": "qwen3",
+      "EMBEDDING_MODEL": "Qwen/Qwen3-Embedding-0.6B",
+      "COLLECTION": "ircc_chunks_qwen3",
+      "DEVICE": "cuda",
+      "RERANK_MODEL": "BAAI/bge-reranker-base",
+      "RERANK_CANDIDATES": 20,
+      "MAX_CHUNKS_PER_URL": 2,
+      "USE_QUERY_INSTRUCTION": true,
+      "BM25_TOKENIZER": "stemmed",
+      "SEARCH_DEPTH": 200,
+      "CANDIDATE_CHUNKS_PER_PAGE": 2,
+      "NEAR_DUPLICATES": "collapse",
+      "FINAL_TOP_K": 6
+    },
+    "bm25_build_seconds": 3.385322099995392
+  }
+}
