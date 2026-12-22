@@ -21,6 +21,7 @@ import logging
 import random
 import statistics
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -505,10 +506,14 @@ def testset_key(kind: str, question_id: str, item: str, graded_input: str) -> tu
     return (kind, question_id, item, text_hash(graded_input), TESTSET_JUDGES[kind], TESTSET_PROMPT_VERSIONS[kind])
 
 
+_save_lock = threading.Lock()  # run_testset.py grades questions in parallel threads
+
+
 def _save(saved: dict, key: tuple, value) -> None:
-    saved[key] = value
-    with JUDGMENTS_PATH.open("a", encoding="utf-8") as out:
-        out.write(json.dumps({**dict(zip(TESTSET_KEY_FIELDS, key)), "value": value}) + "\n")
+    with _save_lock:
+        saved[key] = value
+        with JUDGMENTS_PATH.open("a", encoding="utf-8") as out:
+            out.write(json.dumps({**dict(zip(TESTSET_KEY_FIELDS, key)), "value": value}) + "\n")
 
 
 def grade_chunk_facts(question: dict, chunks: list[dict], saved: dict) -> dict[str, list[int] | None]:

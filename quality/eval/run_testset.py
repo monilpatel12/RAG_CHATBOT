@@ -37,6 +37,7 @@ import re
 import sys
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -160,6 +161,7 @@ SETUP_FLAGS = (  # argparse names that set up answering; --regrade refuses them 
     "near_duplicates",
 )
 MS_PER_SECOND = 1000
+GRADE_WORKERS = 8  # questions graded at once; each judge call takes seconds to minutes, far below NVIDIA's 40/min
 
 log = logging.getLogger("run_testset")
 
@@ -539,25 +541,30 @@ def grade_all(questions: list[dict], records: dict[str, dict], scorer=score_reco
     with postgres_connect(load_config()) as conn:
         chunks = {chunk["chunk_id"]: chunk for chunk in fetch_chunks(conn, chunk_ids)}
     saved = judge.load_testset_judgments()
-    graded = []
-    for count, question in enumerate(questions, start=1):
+
+    def grade_one(question: dict) -> dict:
         record = records[question["id"]]
         record_chunks = [chunks[cid] for cid in record.get("chunks_used") or []]
         scored = scorer(question, record, record_chunks, saved)
         scores = {name: scored.pop(name) for name in SCORES if scored.get(name) is not None}
-        graded.append(
-            {
-                **record,
-                "type": question["type"],
-                "expected": question["expected"],
-                "in_corpus": question.get("in_corpus"),
-                "label_status": question["label"]["status"],
-                "key_facts": question.get("key_facts"),
-                "scores": scores,
-                **scored,
-            }
-        )
-        print(f"graded {count} / {len(questions)}: {question['id']}")
+        return {
+            **record,
+            "type": question["type"],
+            "expected": question["expected"],
+            "in_corpus": question.get("in_corpus"),
+            "label_status": question["label"]["status"],
+            "key_facts": question.get("key_facts"),
+            "scores": scores,
+            **scored,
+        }
+
+    # Questions are graded in parallel (judge calls only: no GPU, no timing is measured here); the report keeps
+    # the question order. The NVIDIA pacing in llm.py and judge._save are shared safely between the threads.
+    graded = []
+    with ThreadPoolExecutor(max_workers=GRADE_WORKERS) as pool:
+        for count, row in enumerate(pool.map(grade_one, questions), start=1):
+            graded.append(row)
+            print(f"graded {count} / {len(questions)}: {row['id']}")
     return graded
 
 

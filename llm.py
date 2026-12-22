@@ -11,6 +11,7 @@ import logging
 import os
 import random
 import re
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -70,6 +71,7 @@ _clients: dict[str, openai.OpenAI] = {}
 _blocked_until: dict[tuple[str, str], float] = {}  # (provider, model) -> unix time
 _skip_logged: set[str] = set()
 _last_nvidia_call = 0.0  # time.monotonic() of the last nvidia request
+_nvidia_slot_lock = threading.Lock()  # threads (app sessions, parallel eval grading) share the pacing
 
 
 @dataclass(frozen=True)
@@ -146,10 +148,11 @@ def _client(provider: str, api_key: str) -> openai.OpenAI:
 
 def _wait_for_nvidia_slot() -> None:
     global _last_nvidia_call
-    wait = NVIDIA_MIN_INTERVAL_SECONDS - (time.monotonic() - _last_nvidia_call)
-    if wait > 0:
-        time.sleep(wait)
-    _last_nvidia_call = time.monotonic()
+    with _nvidia_slot_lock:
+        wait = NVIDIA_MIN_INTERVAL_SECONDS - (time.monotonic() - _last_nvidia_call)
+        if wait > 0:
+            time.sleep(wait)
+        _last_nvidia_call = time.monotonic()
 
 
 def _check_messages(messages: list[dict]) -> None:
