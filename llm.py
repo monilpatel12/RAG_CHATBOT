@@ -150,7 +150,12 @@ def _strip_reasoning(message) -> tuple[str, str | None]:
 
 
 def _call_model_detailed(
-    provider: str, model: str, system: str, messages: list[dict], max_tokens: int
+    provider: str,
+    model: str,
+    system: str,
+    messages: list[dict],
+    max_tokens: int,
+    timeout_seconds: float = REQUEST_TIMEOUT_SECONDS,
 ) -> tuple[dict, str | None]:
     _check_messages(messages)
     api_key = _api_key(provider)
@@ -161,7 +166,7 @@ def _call_model_detailed(
         "model": model,
         "messages": [{"role": "system", "content": system}, *messages],
         "max_tokens": max_tokens,
-        "timeout": REQUEST_TIMEOUT_SECONDS,
+        "timeout": timeout_seconds,  # per request; overrides the client's default
     }
     if provider == "nvidia":
         _wait_for_nvidia_slot()
@@ -186,9 +191,16 @@ def _call_model_detailed(
     return result, reasoning_source
 
 
-def call_model(provider: str, model: str, system: str, messages: list[dict], max_tokens: int) -> dict:
+def call_model(
+    provider: str,
+    model: str,
+    system: str,
+    messages: list[dict],
+    max_tokens: int,
+    timeout_seconds: float = REQUEST_TIMEOUT_SECONDS,
+) -> dict:
     """One request to one model, no failover. messages: user/assistant turns only."""
-    return _call_model_detailed(provider, model, system, messages, max_tokens)[0]
+    return _call_model_detailed(provider, model, system, messages, max_tokens, timeout_seconds)[0]
 
 
 def _retry_after_seconds(error: openai.APIStatusError) -> float:
@@ -219,12 +231,12 @@ def _builtin_invalid_reason(result: dict) -> str | None:
     return None
 
 
-def _try_model(provider, model, system, messages, max_tokens, validate) -> tuple[dict | None, str]:
+def _try_model(provider, model, system, messages, max_tokens, validate, timeout_seconds) -> tuple[dict | None, str]:
     """Return (result, "ok") on success or (None, failure reason)."""
     for attempt in range(1, MAX_TRIES_TRANSIENT + 1):
         started = time.perf_counter()
         try:
-            result = call_model(provider, model, system, messages, max_tokens)
+            result = call_model(provider, model, system, messages, max_tokens, timeout_seconds)
         except openai.APIStatusError as error:
             status = error.status_code
             _log_attempt(provider, model, str(status), (time.perf_counter() - started) * MS_PER_SECOND)
@@ -243,12 +255,12 @@ def _try_model(provider, model, system, messages, max_tokens, validate) -> tuple
                     continue
                 return None, str(status)
             return None, str(status)  # other 4xx: skip for this call only
-        except openai.APIConnectionError as error:
+        except openai.APIConnectionError as error:  # APITimeoutError is a subclass: reported as "timeout"
             _log_attempt(provider, model, type(error).__name__, (time.perf_counter() - started) * MS_PER_SECOND)
             if attempt < MAX_TRIES_TRANSIENT:
                 time.sleep(random.uniform(*RETRY_JITTER_SECONDS))
                 continue
-            return None, "connection_error"
+            return None, "timeout" if isinstance(error, openai.APITimeoutError) else "connection_error"
         except ValueError:
             _log_attempt(provider, model, "no_choices", (time.perf_counter() - started) * MS_PER_SECOND)
             return None, "no_choices"
@@ -274,10 +286,12 @@ def complete(
     validate=None,
     max_tokens: int = MAX_TOKENS,
     chain: list[tuple[str, str]] | None = None,
+    timeout_seconds: float = REQUEST_TIMEOUT_SECONDS,
 ) -> dict:
     """Try the chain top to bottom; return the first valid answer plus "attempts" (earlier failures).
 
     chain: (provider, model) pairs to use instead of get_chain() (LLM_CHAIN or DEFAULT_CHAIN).
+    timeout_seconds: per-request timeout for each attempt (the eval judges need longer than the app).
     """
     _check_messages(messages)
     if chain is None:
@@ -294,7 +308,7 @@ def complete(
         if _blocked_until.get((provider, model), 0) > time.time():
             errors.append(f"{provider}:{model}=cooldown")
             continue
-        result, reason = _try_model(provider, model, system, messages, max_tokens, validate)
+        result, reason = _try_model(provider, model, system, messages, max_tokens, validate, timeout_seconds)
         if result is not None:
             return {**result, "attempts": errors}
         errors.append(f"{provider}:{model}={reason}")

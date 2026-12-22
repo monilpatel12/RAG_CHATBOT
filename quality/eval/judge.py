@@ -57,6 +57,12 @@ PROMPT_VERSION = "v1"  # change it whenever SYSTEM or user_message() changes, so
 MAX_PASSAGES_PER_CALL = 8
 SHUFFLE_SEED = 42
 MAX_TRIES = 2
+# Per-request timeout for judge calls (the app keeps llm.REQUEST_TIMEOUT_SECONDS = 60). Dec 22, nemotron chunk-facts
+# grades (6 passages): ok in 49 s, 85 s, 153 s; replies that used the whole 8192-token budget took 134 s, 160 s, 209 s.
+# 3 of 6 such attempts spent the whole 8192 tokens thinking and returned no content (hc-1092 twice), so judge
+# calls get twice the app's budget. At the ~40 tok/s seen above, 16384 tokens take about 410 s: hence 480 s.
+JUDGE_MAX_TOKENS = 2 * llm.MAX_TOKENS
+JUDGE_TIMEOUT_SECONDS = 480
 RATE_LIMIT_WAIT_SECONDS = llm.RATE_LIMIT_COOLDOWN_SECONDS + 1  # an earlier retry would only hit the cooldown
 GRADES = (0, 1, 2)
 ANSWERS = 2  # the grade for "gives the main point of the official answer"
@@ -213,7 +219,14 @@ def call_judge(chain: list[tuple[str, str]], system: str, message: str, parse, l
     messages = [{"role": "user", "content": message}]
     for attempt in range(1, MAX_TRIES + 1):
         try:
-            result = llm.complete(system, messages, validate=parse, chain=chain)
+            result = llm.complete(
+                system,
+                messages,
+                validate=parse,
+                chain=chain,
+                max_tokens=JUDGE_MAX_TOKENS,
+                timeout_seconds=JUDGE_TIMEOUT_SECONDS,
+            )
         except RuntimeError as error:
             if cannot_recover(error):
                 raise
