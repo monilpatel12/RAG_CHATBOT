@@ -158,7 +158,7 @@ For each variant, also run `retrieve.py` on Step G cases 1–4 (PHASE2_PROMPTS.m
 
 **Goal:** text appears within seconds while nemotron's thinking stays on (owner decision, Dec 14), and every output check still applies.
 
-**Status:** not started
+**Status:** development done (Dec 22, 2026). C1 and C2 passed review (`generate.py --self-check` 10/10, app streaming checked with AppTest and fakes). Deferred to the final testing pass: `generate.py --stream` on 3 real questions, `run_testset.py --limit 5`, the median time to first text over 10 questions, and the owner's click-through.
 
 Files: `llm.py`, `generate.py`, `app.py`.
 
@@ -183,7 +183,7 @@ Files: `llm.py`, `generate.py`, `app.py`.
 
 **Goal:** a current corpus with fewer parse failures, a repeatable refresh from the sitemap, and HelpCentre answers as a source.
 
-**Status:** not started
+**Status:** development done (Dec 22, 2026). D1, D2 and D4 passed review; D3/D4 built corpus v3 in one pass (parsed 7,816 / failed 0; 642 HelpCentre answers, 98 eval qnums held out; 18,273 chunks; Postgres = Qdrant; 0 held-out qnums in Postgres; cache v3, cleared). Deferred to the final testing pass: D5 (`t3_v3` against the Phase B reference).
 
 ### D1. Parse and chunk fixes (code)
 
@@ -237,7 +237,7 @@ Files: new `pipeline/fetch_helpcentre.py`; `pipeline/parse.py` and `pipeline/chu
 
 **Goal:** the app fails clearly under bad conditions, its limits are measured, and the README and resume use only measured numbers.
 
-**Status:** not started
+**Status:** development done (Dec 22, 2026). E1 to E4 passed review (E1 checked offline with fakes; E2 rate limits with a fake LLM; E3 checked by an offline regrade of t1_base). Deferred to the final testing pass: the live E1 failure table, the E2 stress run, the E3 final eval, and the README / showcase TODO numbers.
 
 ### E1. Failure behaviour (code)
 
@@ -272,6 +272,21 @@ Files: `README.md`, `docs/PROJECT_CONTEXT.md`.
 
 ---
 
+## Final testing pass (deferred by the owner, Dec 22; run only when the owner asks)
+
+Corpus v3 and the B3 defaults are in place. Suggested order (one GPU job at a time):
+1. Short checks: `generate.py --self-check`; `generate.py --stream --no-cache "<q>"` on 3 questions; `run_testset.py --limit 5 --tag tmp_c`.
+2. `run_testset.py --tag t3_v3 --fresh --compare t1_base` (D5; also the final run for E3 unless something changes after it). t2_defaults was stopped, so t1_base is the reference: the comparison mixes the B3 defaults and the v3 corpus.
+3. `run_testset.py --tag t3_parent --fresh --context-field parent_text --compare t3_v3` (B3 parent_text rule, now on v3).
+4. Step G: the 7 questions with `generate.py --no-cache`, graded by the agent.
+5. B4: `g_noscope` and `g_nopatterns` (commands in B4), compared with the same types in t3_v3.
+6. C2: median time to first text over 10 questions with `generate.py --stream`, cache off.
+7. E2: `quality\stress.py --tag e2`.
+8. E1 live failure table: `docker compose stop postgres`, then `retrieve.py "test"`, `generate.py "<q>"`, `generate.py "<q>" --stream` and the app (page load, and a question after a warm start), then `docker compose start postgres`; the same with `qdrant`; a missing key (owner comments out both keys in `.env`, restarts, asks, restores); every model in cooldown is covered by the offline check only (no safe live trigger). End with `docker compose up -d`.
+9. Fill the README / PROJECT_CONTEXT `TODO(final testing pass)` numbers. Owner: click through the app, fill `label_check.csv` and `answer_sample.csv`.
+
+---
+
 ## Backlog
 
 Agents add items here under the phase that owns the code: file and line, what is wrong, how it was found. Mark an item [DONE] when it is fixed.
@@ -282,5 +297,10 @@ Agents add items here under the phase that owns the code: file and line, what is
 - Phase B (owner decides): label candidates from Phase A3, with evidence in PROJECT_CONTEXT.md "Baseline end-to-end eval t1_base": key facts hc-1207, hc-1222, hc-1234, hc-1448, hc-484, hc-041; in_corpus no → partial for hc-030, hc-1260, hc-223, hc-294; partial → yes for hc-1560, hc-164, hc-255; hc-1446 needs parents/grandparents context. B1 applies only the owner's corrections from `label_check.csv`.
 - Phase B: `ingest.py` `dense_search()`: chunk_id tie-breaks run after Qdrant's `limit=top_k` cut, so tied duplicates straddling rank 200 could still differ between runs (no effect on the top 6 seen; found by the A1 review). Fix if wanted: fetch a small margin over top_k, sort, then cut.
 - Final testing pass: under `--context-field parent_text` the support judge still grades the answer against the child `text` of each chunk (`run_testset.py` / `judge.py`), so "supported" reads low for parent_text runs. Grade support against the field the answer saw, or state it as a caveat on the parent_text run. Found in B1.
-- Phase E: `ingest.py` `postgres_connect()`: every `psycopg.OperationalError` (also a wrong password or missing database) gets the "check that Docker is running" hint; the real cause is only in the chained exception. Found by the A1 author.
-- Phase E: `docs/PROJECT_CONTEXT.md` "File trajectory" step 11: `llm.py` line numbers are stale (`_strip_reasoning` 136, `_log_attempt` 214, `_builtin_invalid_reason` 226 as of Dec 22). Update them with the README work. Found by the A3 review.
+- [DONE Dec 22, E1] Phase E: `ingest.py` `postgres_connect()`: every `psycopg.OperationalError` (also a wrong password or missing database) gets the "check that Docker is running" hint; the real cause is only in the chained exception. Found by the A1 author.
+- [DONE Dec 22, E4] Phase E: `docs/PROJECT_CONTEXT.md` "File trajectory" step 11: `llm.py` line numbers are stale (`_strip_reasoning` 136, `_log_attempt` 214, `_builtin_invalid_reason` 226 as of Dec 22). Update them with the README work. Found by the A3 review.
+- Phase D: `pipeline/check_ingest.py` counts only the bge-base collection `ircc_chunks`, not the default `ircc_chunks_qwen3` that `embed_gpu.py` fills (a missing Qwen3 embed would not show; `embed_gpu.py` prints its own count). Found by the E4 review.
+- Phase D: `pipeline/chunk.py` scope rule: `/en/immigration-refugees-citizenship/corporate.html` (no trailing `/corporate/`) and the IRCC test page `.../test/linh/processes.html` are in scope; the refresh fetched both on Dec 22. Exclude them if wanted. Found in D3.
+- Phase D (owner decides): every HelpCentre page carries the same site-wide `dateModified` (2026-12-14), so `last_modified` for `helpcentre_qa` is a build stamp; it is shown in the LLM context and in the app's "(updated ...)" line. Allowing None means changes in `ingest.py`, `generate.py` and `app.py`. Found by the D4 review.
+- Phase D: `pipeline/fetch_helpcentre.py` never re-fetches a saved qnum, so edited answers are missed; a `--refresh` flag would save a new raw file (parse.py keeps the newest). Found by the D4 review.
+- Final testing pass: `t2_defaults` (corpus v2, B3 defaults) was stopped by the owner, so no run separates the effect of the B3 defaults from corpus v3.

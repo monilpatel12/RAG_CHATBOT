@@ -3,7 +3,7 @@
 Read `docs/PROJECT_CONTEXT.md` first. Do only the task in the current prompt. Nothing else.
 
 ## Scope
-Phase 2 is in progress (Phase 1 data pipeline is done). Remaining work runs as phases A to E in `docs/ROADMAP.md`: Phase A (baseline end-to-end eval) is done (Dec 22); Phase B (experiments and defaults) is next.
+Phase 2 is in progress (Phase 1 data pipeline is done). Remaining work runs as phases A to E in `docs/ROADMAP.md`: Phase A (baseline end-to-end eval) is done (Dec 22); development of Phases B to E is done (Dec 22) and corpus v3 is built. Next: the owner's final testing pass (`docs/ROADMAP.md` "Final testing pass"), run only when the owner asks.
 Allowed: reranker (`rerank.py`), hybrid retrieval (`retrieve.py`), the LLM client with failover (`llm.py`), answer generation (`generate.py`), the semantic cache (`cache.py`), the Streamlit UI (`app.py`), and eval (`quality/eval/`).
 LLMs: only NVIDIA and Google Gemini, free tier, through the `openai` SDK.
 Still out of scope: agents, the reasoning engine, human validation, stress testing, LangChain, Ollama or any local LLM, DeepSeek, OpenRouter, any paid model.
@@ -22,9 +22,11 @@ Still out of scope: agents, the reasoning engine, human validation, stress testi
 ## Files
 Phase 1 data scripts live in `pipeline/` (run them from the project root, e.g. `.venv-gpu\Scripts\python.exe pipeline\parse.py`). Everything the app imports stays in the root.
 - `pipeline/scraper.py` — crawl only (also `pipeline/fetch_missing.py`, `pipeline/fetch_pdfs.py`)
+- `pipeline/fetch_helpcentre.py` — fetch HelpCentre answer pages (raw first; eval qnums held out)
 - `pipeline/parse.py` — HTML/PDF to Markdown only
 - `pipeline/chunk.py` — chunking + metadata only
-- `pipeline/check_ingest.py`, `pipeline/count_raw.py`, `pipeline/sitemap_check.py` — checks
+- `pipeline/check_ingest.py`, `pipeline/count_raw.py` — checks
+- `pipeline/sitemap_check.py` — compare the IRCC sitemap with `data/raw/`; writes `data/missing_urls.txt` and `data/removed_urls.txt`
 - `ingest.py` — Postgres + Qdrant + hybrid retrieve only
 - `pipeline/embed_gpu.py` — embed chunks with Qwen3-Embedding-0.6B on the GPU into `ircc_chunks_qwen3` (the default collection since Dec 14)
 - `data/raw/`, `data/clean/`, `data/chunks.jsonl`
@@ -40,6 +42,7 @@ Phase 1 data scripts live in `pipeline/` (run them from the project root, e.g. `
 - `quality/eval/judge.py` — grade retrieved passages against the official answers, compare runs
 - `quality/eval/run_testset.py` — end-to-end eval on `quality/eval/testset.json` (answers as the app does, judges grade them), writes `quality/eval/report_<tag>.json`
 - `quality/eval/questions.json` — eval questions
+- `quality/stress.py` — retrieval under concurrent threads and the app's rate limits (fake LLM), writes `quality/stress_<tag>.json`
 - `quality/eval/label_check.csv`, `quality/eval/answer_sample.csv` — human checks of the labels and the answer judge (owner fills them; agents never do)
 - `quality/eval/archive/` — old retrieval eval results
 - `docs/` — `PROJECT_CONTEXT.md` (decisions, results) and `PHASE2_PROMPTS.md` (agent prompts)
