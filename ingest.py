@@ -45,6 +45,12 @@ DELETE_BATCH_SIZE = 1000
 LOG_TOP_MATCHES = 3  # best Qdrant matches shown in the log
 CHUNK_ID_PREFIX = "en-immigration-refugees-citizenship-"  # cut from chunk ids in the log
 TEXT_HASH_KEY = "text_sha256"
+# Seconds to wait for Postgres before failing (Docker down would otherwise hang or fail with a bare libpq error).
+# psycopg applies it per address: "localhost" resolves to ::1 and 127.0.0.1, so a stopped Docker fails in ~2x this.
+POSTGRES_CONNECT_TIMEOUT = 5
+DOCKER_HINT = "check that Docker is running: docker compose up -d"
+# Ties (857 chunks have identical text, so equal scores) are broken by chunk_id in BM25, dense and RRF
+# ordering, so every run returns the same order.
 
 CHUNK_KEYS = (
     "chunk_id",
@@ -244,7 +250,7 @@ class Bm25Index:
             if self.tokenizer is tokenize:
                 raise ValueError("query has no tokens")
             return []  # only stopwords; dense search still answers
-        scored: list[tuple[float, int]] = []
+        scored: list[tuple[float, str]] = []
         for index, counts in enumerate(self.tf):
             score = 0.0
             length = self.doc_len[index]
@@ -257,9 +263,9 @@ class Bm25Index:
                 denom = frequency + BM25_K1 * (1.0 - BM25_B + BM25_B * length / self.avgdl)
                 score += idf * (frequency * (BM25_K1 + 1.0)) / denom
             if score > 0:
-                scored.append((score, index))
-        scored.sort(key=lambda item: item[0], reverse=True)
-        return [self.chunk_ids[index] for _, index in scored[:top_k]]
+                scored.append((score, self.chunk_ids[index]))
+        scored.sort(key=lambda item: (-item[0], item[1]))  # ties by chunk_id
+        return [chunk_id for _, chunk_id in scored[:top_k]]
 
 
 _cuda_dlls_loaded = False
@@ -330,14 +336,21 @@ def point_id(chunk_id: str) -> str:
 
 
 def postgres_connect(config: dict):
-    return psycopg.connect(
-        host=config["POSTGRES_HOST"],
-        port=config["POSTGRES_PORT"],
-        dbname=config["POSTGRES_DB"],
-        user=config["POSTGRES_USER"],
-        password=config["POSTGRES_PASSWORD"],
-        row_factory=dict_row,
-    )
+    host, port = config["POSTGRES_HOST"], config["POSTGRES_PORT"]
+    try:
+        return psycopg.connect(
+            host=host,
+            port=port,
+            dbname=config["POSTGRES_DB"],
+            user=config["POSTGRES_USER"],
+            password=config["POSTGRES_PASSWORD"],
+            row_factory=dict_row,
+            connect_timeout=POSTGRES_CONNECT_TIMEOUT,
+        )
+    except psycopg.OperationalError as exc:
+        raise RuntimeError(
+            f"cannot connect to Postgres at {host}:{port} (timeout {POSTGRES_CONNECT_TIMEOUT} s per address); {DOCKER_HINT}"
+        ) from exc
 
 
 def ensure_table(conn) -> None:
@@ -442,16 +455,17 @@ def dense_search(
         limit=top_k,
         with_payload=True,
     )
-    chunk_ids = []
+    scored: list[tuple[float, str]] = []
     for point in found.points:
         payload = point.payload or {}
         chunk_id = payload.get("chunk_id")
         if not chunk_id:
             raise RuntimeError(f"Qdrant point {point.id} has no chunk_id")
-        chunk_ids.append(str(chunk_id))
-    for rank, (point, chunk_id) in enumerate(zip(found.points[:LOG_TOP_MATCHES], chunk_ids), start=1):
-        log.info("  qdrant #%d similarity=%.3f %s", rank, point.score, chunk_id.removeprefix(CHUNK_ID_PREFIX))
-    return chunk_ids
+        scored.append((point.score, str(chunk_id)))
+    scored.sort(key=lambda item: (-item[0], item[1]))  # Qdrant orders equal scores arbitrarily; ties by chunk_id
+    for rank, (score, chunk_id) in enumerate(scored[:LOG_TOP_MATCHES], start=1):
+        log.info("  qdrant #%d similarity=%.3f %s", rank, score, chunk_id.removeprefix(CHUNK_ID_PREFIX))
+    return [chunk_id for _, chunk_id in scored]
 
 
 def reciprocal_rank_fusion(rankings: list[list[str]], top_k: int) -> list[str]:
@@ -459,7 +473,7 @@ def reciprocal_rank_fusion(rankings: list[list[str]], top_k: int) -> list[str]:
     for ranking in rankings:
         for rank, chunk_id in enumerate(ranking, start=1):
             scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (RRF_K + rank)
-    ordered = sorted(scores, key=scores.__getitem__, reverse=True)
+    ordered = sorted(scores, key=lambda chunk_id: (-scores[chunk_id], chunk_id))  # ties by chunk_id
     return ordered[:top_k]
 
 

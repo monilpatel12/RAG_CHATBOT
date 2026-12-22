@@ -14,6 +14,9 @@ from ingest import embed_texts, load_config, postgres_connect
 # bge similarity cannot separate paraphrases from different questions (PROJECT_CONTEXT, Dec 8):
 # 'extend my work permit' scored 0.8567 vs the real paraphrase 0.8575; keep off until a same-question check exists
 SEMANTIC_MATCHING = False
+# While off, the bge-base embedder is never loaded: rows are stored with this empty embedding, and semantic
+# lookups (if turned on later) skip such rows.
+NO_EMBEDDING: list[float] = []
 HIT_THRESHOLD = 0.92  # above: return the cached answer
 REUSE_CHUNKS_THRESHOLD = 0.85  # 0.85-0.92: reuse the cached chunks, regenerate the answer
 TTL_DAYS = 30
@@ -67,6 +70,8 @@ def _connect():
 
 
 def _embed(query: str) -> list[float]:
+    if not SEMANTIC_MATCHING:
+        raise RuntimeError("cache embedding requested while SEMANTIC_MATCHING is off")
     return embed_texts([query.strip()])[0]
 
 
@@ -115,7 +120,9 @@ def get_cached_answer(query: str) -> dict | None:
             log.info("cache lookup: no exact match (semantic matching off)")
             return None
         rows = conn.execute(
-            "SELECT query_embedding, answer, citations, chunks_used, provider, model" + VALID_ROWS_SQL,
+            "SELECT query_embedding, answer, citations, chunks_used, provider, model"
+            + VALID_ROWS_SQL
+            + "AND jsonb_array_length(query_embedding) > 0",  # rows stored while semantic matching was off
             (version, TTL_DAYS),
         ).fetchall()
     if not rows:
@@ -166,7 +173,7 @@ def store_answer(query: str, answer: dict) -> None:
             """,
             (
                 normalize(query),
-                Jsonb(_embed(query)),
+                Jsonb(_embed(query) if SEMANTIC_MATCHING else NO_EMBEDDING),
                 answer["answer"],
                 Jsonb(answer["citations"]),
                 Jsonb(answer["chunks_used"]),
