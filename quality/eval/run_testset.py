@@ -142,9 +142,9 @@ RESUME_KEY = "generation_config"  # stored on each partial line: answers are reu
 MODE_ANSWER = "end-to-end"
 MODE_RETRIEVAL = "retrieval-only"
 # Setups written before Phase B have no MODE or CONTEXT_FIELD: they were end-to-end runs on the child text.
-# Setups (of both modes) written before Dec 22 (corpus v3 and earlier) have no CLOSED_PAGES or MULTI_QUERY: closed
-# pages were kept and every question was searched alone.
-LEGACY_SEARCH_DEFAULTS = {"CLOSED_PAGES": "keep", "MULTI_QUERY": "off"}
+# Setups (of both modes) written before Dec 22 (corpus v3 and earlier) have no CLOSED_PAGES, MULTI_QUERY or
+# CANDIDATE_CAP_SCOPE: closed pages were kept, every question was searched alone, and the cap counted per page.
+LEGACY_SEARCH_DEFAULTS = {"CLOSED_PAGES": "keep", "MULTI_QUERY": "off", "CANDIDATE_CAP_SCOPE": "page"}
 LEGACY_SETUP_DEFAULTS = {"MODE": MODE_ANSWER, "CONTEXT_FIELD": "text", **LEGACY_SEARCH_DEFAULTS}
 # config keys of a --regrade report: the file whose answers were graded again, and that run's time and test set
 REGRADED_FROM, SOURCE_RUN_AT, SOURCE_TESTSET_SHA256 = "REGRADED_FROM", "SOURCE_RUN_AT", "SOURCE_TESTSET_SHA256"
@@ -162,6 +162,7 @@ SETUP_FLAGS = (  # argparse names that set up answering; --regrade refuses them 
     "bm25_tokenizer",
     "search_depth",
     "candidate_chunks_per_page",
+    "candidate_cap_scope",
     "near_duplicates",
     "closed_pages",
     "multi_query",
@@ -1250,6 +1251,7 @@ def configure_retrieval(args) -> None:
         bm25_tokenizer=args.bm25_tokenizer,
         search_depth=args.search_depth,
         near_duplicates=args.near_duplicates,
+        candidate_cap_scope=args.candidate_cap_scope,
         closed_pages=args.closed_pages,
         **candidate_kwargs,
     )
@@ -1294,6 +1296,11 @@ def parse_args():
         help=f"max candidates per URL before the rerank cut: an int >= 1, or {NO_CANDIDATE_CAP}",
     )
     parser.add_argument("--near-duplicates", choices=retrieve.NEAR_DUPLICATE_MODES, help="keep or collapse")
+    parser.add_argument(
+        "--candidate-cap-scope",
+        choices=retrieve.CANDIDATE_CAP_SCOPES,
+        help="--candidate-chunks-per-page counts per page or per section of a page",
+    )
     parser.add_argument(
         "--closed-pages", choices=retrieve.CLOSED_PAGE_MODES, help="keep closed-program pages, or leave them out unless named"
     )

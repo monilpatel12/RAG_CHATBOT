@@ -47,6 +47,13 @@ SEARCH_DEPTH = 200  # results taken from BM25, and from dense, before RRF; judge
 # Retrieval-only eval Dec 22 (Phase B2, n=115, draft labels): r_two_dedup (2 per page, 2 per URL, collapse)
 # answer_found@6 51 vs 47 for r_base; 2 chunks alone or collapse alone did not pass the rule.
 CANDIDATE_CHUNKS_PER_PAGE = 2  # Phase B2, see above
+# What CANDIDATE_CHUNKS_PER_PAGE counts per: "page" (the URL, as measured in B2) or "section" (one parent section of
+# a page: chunk_id "doc:parent:child" without the child). Dec 22: on a family-permit page with 14 matching chunks the
+# right branch was its page's 6th, so the per-page cap cut it before the rerank; per section it was candidate 16 of
+# 20. The final MAX_CHUNKS_PER_URL still applies per URL. Not measured by the eval yet (run_testset.py
+# --candidate-cap-scope page is the comparison).
+CANDIDATE_CAP_SCOPES = ("page", "section")
+CANDIDATE_CAP_SCOPE = "section"
 # "keep": candidates as they are. "collapse": skip a candidate whose text is a near-duplicate of one kept.
 NEAR_DUPLICATE_MODES = ("keep", "collapse")
 NEAR_DUPLICATES = "collapse"  # Phase B2, see above
@@ -116,6 +123,7 @@ _settings = {
     "bm25_tokenizer": BM25_TOKENIZER,
     "search_depth": SEARCH_DEPTH,
     "candidate_chunks_per_page": CANDIDATE_CHUNKS_PER_PAGE,
+    "candidate_cap_scope": CANDIDATE_CAP_SCOPE,
     "near_duplicates": NEAR_DUPLICATES,
     "closed_pages": CLOSED_PAGES,
     "use_reranker": True,
@@ -141,6 +149,7 @@ def configure(
     bm25_tokenizer: str | None = None,
     search_depth: int | None = None,
     candidate_chunks_per_page=_UNSET,
+    candidate_cap_scope: str | None = None,
     near_duplicates: str | None = None,
     closed_pages: str | None = None,
     one_chunk_per_page: bool | None = None,
@@ -164,6 +173,10 @@ def configure(
         raise ValueError(f"candidate_chunks_per_page must be an int >= 1 or None, got {candidate_chunks_per_page!r}")
     if near_duplicates is not None and near_duplicates not in NEAR_DUPLICATE_MODES:
         raise ValueError(f"near_duplicates must be one of {', '.join(NEAR_DUPLICATE_MODES)}, got {near_duplicates!r}")
+    if candidate_cap_scope is not None and candidate_cap_scope not in CANDIDATE_CAP_SCOPES:
+        raise ValueError(
+            f"candidate_cap_scope must be one of {', '.join(CANDIDATE_CAP_SCOPES)}, got {candidate_cap_scope!r}"
+        )
     if closed_pages is not None and closed_pages not in CLOSED_PAGE_MODES:
         raise ValueError(f"closed_pages must be one of {', '.join(CLOSED_PAGE_MODES)}, got {closed_pages!r}")
     if rerank_candidates is not None and (not isinstance(rerank_candidates, int) or rerank_candidates < FINAL_TOP_K):
@@ -196,6 +209,8 @@ def configure(
         _settings["candidate_chunks_per_page"] = candidate_chunks_per_page
     if near_duplicates is not None:
         _settings["near_duplicates"] = near_duplicates
+    if candidate_cap_scope is not None:
+        _settings["candidate_cap_scope"] = candidate_cap_scope
     if closed_pages is not None:
         _settings["closed_pages"] = closed_pages
     if embedding is not None:
@@ -217,6 +232,7 @@ def current_settings() -> dict:
         "BM25_TOKENIZER": _settings["bm25_tokenizer"],
         "SEARCH_DEPTH": _settings["search_depth"],
         "CANDIDATE_CHUNKS_PER_PAGE": _settings["candidate_chunks_per_page"],
+        "CANDIDATE_CAP_SCOPE": _settings["candidate_cap_scope"],
         "NEAR_DUPLICATES": _settings["near_duplicates"],
         "CLOSED_PAGES": _settings["closed_pages"],
         "FINAL_TOP_K": FINAL_TOP_K,
@@ -336,13 +352,22 @@ def _closed_program_words(conn) -> dict[str, set[str]]:
         return _closed_words
 
 
+def _section_key(chunk_id: str) -> str:
+    """The page section a chunk belongs to: its chunk_id "doc:parent:child" without the child."""
+    section, separator, _child = chunk_id.rpartition(":")
+    if not separator or not section:
+        raise ValueError(f"chunk_id {chunk_id!r} is not doc:parent:child")
+    return section
+
+
 def _words(text: str) -> set[str]:
     return set(TOKEN_RE.findall(text.lower()))
 
 
 def _ordered_candidate_ids(conn, query: str, bm25_ids: list[str], dense_ids: list[str]) -> tuple[list[str], int]:
     """All RRF-fused chunk_ids, best first, without closed-program pages the query does not name (CLOSED_PAGES),
-    at most candidate_chunks_per_page per URL. Not cut. Returns the ids and how many closed-page ids were left out."""
+    at most candidate_chunks_per_page per URL or per section (candidate_cap_scope). Not cut. Returns the ids and
+    how many closed-page ids were left out."""
     fused_ids = reciprocal_rank_fusion([bm25_ids, dense_ids], len(bm25_ids) + len(dense_ids))
     cap = _settings["candidate_chunks_per_page"]
     leave_out_closed = _settings["closed_pages"] == "exclude_unless_named"
@@ -351,16 +376,18 @@ def _ordered_candidate_ids(conn, query: str, bm25_ids: list[str], dense_ids: lis
     urls = fetch_urls(conn, fused_ids)
     closed = _closed_program_words(conn) if leave_out_closed else {}
     query_words = _words(query)
+    per_section = _settings["candidate_cap_scope"] == "section"
     kept: list[str] = []
-    per_url: dict[str, int] = {}
+    per_key: dict[str, int] = {}
     closed_skipped = 0
     for chunk_id in fused_ids:
         url = urls[chunk_id]
         if url in closed and not closed[url] & query_words:
             closed_skipped += 1
             continue
-        if cap is None or per_url.get(url, 0) < cap:
-            per_url[url] = per_url.get(url, 0) + 1
+        key = _section_key(chunk_id) if per_section else url
+        if cap is None or per_key.get(key, 0) < cap:
+            per_key[key] = per_key.get(key, 0) + 1
             kept.append(chunk_id)
     return kept, closed_skipped
 
