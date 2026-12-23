@@ -50,10 +50,11 @@ CANDIDATE_CHUNKS_PER_PAGE = 2  # Phase B2, see above
 # What CANDIDATE_CHUNKS_PER_PAGE counts per: "page" (the URL, as measured in B2) or "section" (one parent section of
 # a page: chunk_id "doc:parent:child" without the child). Dec 22: on a family-permit page with 14 matching chunks the
 # right branch was its page's 6th, so the per-page cap cut it before the rerank; per section it was candidate 16 of
-# 20. The final MAX_CHUNKS_PER_URL still applies per URL. Not measured by the eval yet (run_testset.py
-# --candidate-cap-scope page is the comparison).
+# 20. The final MAX_CHUNKS_PER_URL still applies per URL. Retrieval-only eval Dec 22 (corpus v4, n=115, draft labels):
+# answer_found@6 58 per section (r4_v4) vs 60 per page (r4_cap_page), 0 gained / 2 lost (hc-1104, hc-1520), so by the
+# rule fixed before the run (keep unless 2+ fewer) "page" stays the default.
 CANDIDATE_CAP_SCOPES = ("page", "section")
-CANDIDATE_CAP_SCOPE = "section"
+CANDIDATE_CAP_SCOPE = "page"
 # "keep": candidates as they are. "collapse": skip a candidate whose text is a near-duplicate of one kept.
 NEAR_DUPLICATE_MODES = ("keep", "collapse")
 NEAR_DUPLICATES = "collapse"  # Phase B2, see above
