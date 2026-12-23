@@ -289,6 +289,26 @@ Corpus v3 and the B3 defaults are in place. Suggested order (one GPU job at a ti
 
 ---
 
+## Retrieval fixes after the final testing pass (Dec 22, owner approved; runs only when the owner asks)
+
+**Why:** an owner test question (566 characters, Express Entry bridging open work permit plus several other parts) got a closed Agri-Food Pilot page as its top chunk and never got `pr-work-permits/bridging.html`; a 3-branch eligibility page had three identical "Principal applicant requirements" chunks with no branch in them. The owner approved fixes 1 and 3, left fix 2 to the agent (built, behind a switch), and refused any change to reasoning ("thinking" stays as it is).
+
+**Built (code):**
+1. Heading path. `pipeline/parse.py`: a `<details><summary>` box becomes a heading one level below the last heading outside any box (trafilatura flattened them all to H2). `pipeline/chunk.py`: each chunk's heading line is "parent > section" when they differ (the record's `section` stays the leaf). The heading line is embedded, BM25-indexed and reranked with the body.
+2. Question split. `generate.py` `search_queries()`: a standalone question of ≥ 200 characters or with ≥ 2 "?" (`MULTI_QUERY = "long"`) is split by one call to the scope-check model into 2–3 searches; the question itself is searched first, then the parts; `retrieve.retrieve_many()` merges the lists round-robin (no repeats, up to 2 per URL). Fails open to the question alone. `run_testset.py --multi-query off|long|always`.
+3. Closed programs. `retrieve.py` `CLOSED_PAGES = "exclude_unless_named"`: pages titled "Closed: …" (85 of 3,365 on v3) leave the candidates unless the question contains a distinctive word of the program name. `run_testset.py --closed-pages keep|exclude_unless_named`.
+- Rebuild: `parse.py`, `chunk.py`, `ingest.py --ingest`, `embed_gpu.py`, `check_ingest.py`, then `cache.py --clear` with `DEFAULT_CORPUS_VERSION = "v4"` (no new fetch: the raw files are v3's).
+
+**Proposed runs (only when the owner asks), all on corpus v4, rules fixed now, before any result:**
+- `run_testset.py --tag r4_v4 --retrieval-only --fresh` (new defaults), then `--tag r4_closed_keep --retrieval-only --fresh --closed-pages keep --compare r4_v4`, `--tag r4_split_off --retrieval-only --fresh --multi-query off --compare r4_v4` and `--tag r4_split_always --retrieval-only --fresh --multi-query always --compare r4_v4`.
+- `run_testset.py --tag t4_heading --fresh --closed-pages keep --multi-query off --compare t3_v3`: only the corpus differs from t3_v3, so this isolates fix 1 end to end. Then `--tag t4_v4 --fresh --compare t3_v3` for the final numbers.
+- **Rule, closed pages:** keep `exclude_unless_named` unless r4_v4 has 2 or more fewer answer_found@6 (net) than r4_closed_keep; every lost question is listed with its closed page.
+- **Rule, split:** keep `long` unless r4_v4 has 2 or more fewer answer_found@6 (net) than r4_split_off. Switch to `always` only if r4_split_always gains 3 or more (net) over r4_v4 and its median split + retrieval time stays under 2 s.
+- **Rule, heading path:** keep unless t4_heading has 3 or more fewer correct (net) than t3_v3; flips are listed per question.
+- The test set has few questions on closed programs or over 200 characters, so a "no change" result on fixes 2 and 3 is expected and does not count against them; the owner's test question is the case they were built for.
+
+---
+
 ## Backlog
 
 Agents add items here under the phase that owns the code: file and line, what is wrong, how it was found. Mark an item [DONE] when it is fixed.

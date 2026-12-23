@@ -3,12 +3,12 @@
 A retrieval-augmented assistant that answers Canadian immigration questions from official IRCC pages on canada.ca (plus IRCC PDF guides and HelpCentre answers). It cites every fact, says plainly when its documents do not cover a question, removes personal information before anything leaves the machine, and streams the answer as it is written.
 
 - Real data only: English IRCC pages collected under robots.txt with a 1 second delay, saved raw before any processing.
-- Every retrieval default was chosen by an evaluation with a decision rule written before the runs.
+- Every retrieval default of Phases A to E was chosen by an evaluation with a decision rule written before the runs. Three retrieval fixes made after the final testing pass (Dec 22) are not measured yet; their rules are written in `docs/ROADMAP.md`.
 - Local embeddings and reranker on one GPU; free-tier LLMs (NVIDIA and Google Gemini) through the `openai` SDK. No LangChain.
 
 Decisions and dated results: `docs/PROJECT_CONTEXT.md`. Phase plan: `docs/ROADMAP.md`. Rules for coding agents: `AGENTS.md`.
 
-> **Status (Dec 22, 2026):** development of Phases A to E is done and the final testing pass has run (corpus v3 with the new defaults, streaming, stress, guardrail runs, failure table). Still open: the owner's human checks (labels and the answer judge), so every quality number is on draft labels with an unchecked judge.
+> **Status (Dec 22, 2026):** development of Phases A to E is done and the final testing pass has run (corpus v3 with the new defaults, streaming, stress, guardrail runs, failure table). Still open: the owner's human checks (labels and the answer judge), so every quality number is on draft labels with an unchecked judge. After that pass, three retrieval fixes were built and the corpus rebuilt as v4 (see "What changed"); the results below are from corpus v3 before those fixes and have not been re-measured.
 
 ## Architecture
 
@@ -42,7 +42,7 @@ flowchart TB
         GIN{"Input guardrails<br/>length, personal-info redaction,<br/>injection patterns, LLM scope check"}
         REWRITE["Follow-up rewrite<br/>standalone question"]
         CACHE{"Query cache<br/>exact match?"}
-        RET["Hybrid retrieval<br/>BM25 stemmed + Qwen3 dense, top 200 each<br/>RRF, up to 2 chunks per page,<br/>near-duplicate collapse"]
+        RET["Hybrid retrieval<br/>BM25 stemmed + Qwen3 dense, top 200 each<br/>RRF, closed programs left out unless named,<br/>up to 2 chunks per page, near-duplicate collapse;<br/>long questions also searched in parts"]
         RERANK["Cross-encoder rerank<br/>bge-reranker-base, 20 to top 6, up to 2 per URL"]
         PROMPT["Grounded prompt<br/>numbered, dated documents<br/>conflict and refusal rules"]
         LLM["LLM failover chain, streamed<br/>1 NVIDIA, then 3 Gemini<br/>failover only before the first text"]
@@ -82,6 +82,7 @@ What changed since the baseline (Phases B to E):
 - **Retrieval defaults (Phase B2/B3):** up to 2 chunks per page before reranking, up to 2 chunks per URL in the top 6, and near-duplicate collapse (Jaccard ≥ 0.75 on word 3-grams), chosen from the five variants in the results below. Constants in `retrieve.py`, each with the eval that chose it.
 - **Streaming (Phase C):** `llm.stream_complete()` and `generate.answer_stream()`. Reasoning is never shown. The chain fails over silently only before the first text; after it, a failure is shown as a retry. Citation and prompt-leak checks run on the complete answer, and a failed check replaces the streamed text. Sources appear only after the checks pass. The non-streaming `answer()` stays for the eval.
 - **Data refresh and HelpCentre (Phase D):** `sitemap_check.py` lists new, changed and removed URLs; `fetch_missing.py` fetches them (capped per run, resumable). `fetch_helpcentre.py` adds HelpCentre answers as `doc_type: helpcentre_qa`. **Hold-out:** no HelpCentre answer whose qnum is in the eval sets is fetched or chunked, and `chunk.py` also skips one whose question text equals an eval question, so the eval cannot read its own answers.
+- **Retrieval fixes (Dec 22, after the final testing pass; not measured yet):** each chunk's heading line holds its heading path ("parent > section"), and collapsible `<details>` boxes are parsed as sub-headings, so repeated sections such as "Principal applicant requirements" on a 3-branch page say which branch they belong to (corpus v4). Pages of closed programs ("Closed: …" titles) leave the candidates unless the question names the program. A question of 200+ characters or with 2+ question marks is split by one small LLM call into 2–3 searches, searched along with the whole question and merged round-robin. Each is a switch (`run_testset.py --closed-pages`, `--multi-query`); the runs and the rules that decide them are in `docs/ROADMAP.md`.
 - **Failure messages (Phase E1):** a stopped Postgres or Qdrant, a missing API key, and every model failing or cooling down each give one clear line in the CLI (exit 1) and a clear message in the app, never a hang or a stack trace.
 
 ## Run locally
@@ -159,7 +160,7 @@ All in the online path; each has an on/off switch (`guardrails.configure()` or t
 
 Every number below is copied from the file named next to it, with its sample size and caveats. Nothing is rounded up or estimated.
 
-### Final results (corpus v3, Phase B–E defaults)
+### Final results (corpus v3, Phase B–E defaults; before the Dec 22 retrieval fixes)
 
 | What | Result | Source |
 |---|---|---|

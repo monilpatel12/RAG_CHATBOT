@@ -3,7 +3,7 @@
 Read `docs/PROJECT_CONTEXT.md` first. Do only the task in the current prompt. Nothing else.
 
 ## Scope
-Phase 2 is in progress (Phase 1 data pipeline is done). Remaining work runs as phases A to E in `docs/ROADMAP.md`: Phase A (baseline end-to-end eval) is done (Dec 22); development of Phases B to E is done (Dec 22) and corpus v3 is built. The final testing pass ran on Dec 22 (`docs/ROADMAP.md` "Final testing pass"; results in `docs/PROJECT_CONTEXT.md`). Open: the owner's human checks (`label_check.csv`, `answer_sample.csv`, the app click-through) and the Backlog items marked "owner decides".
+Phase 2 is in progress (Phase 1 data pipeline is done). Remaining work runs as phases A to E in `docs/ROADMAP.md`: Phase A (baseline end-to-end eval) is done (Dec 22); development of Phases B to E is done (Dec 22) and corpus v3 is built. The final testing pass ran on Dec 22 (`docs/ROADMAP.md` "Final testing pass"; results in `docs/PROJECT_CONTEXT.md`). After it, three retrieval fixes were built and corpus v4 is built (`docs/ROADMAP.md` "Retrieval fixes after the final testing pass"); their runs wait for the owner. Open: those runs, the owner's human checks (`label_check.csv`, `answer_sample.csv`, the app click-through) and the Backlog items marked "owner decides".
 Allowed: reranker (`rerank.py`), hybrid retrieval (`retrieve.py`), the LLM client with failover (`llm.py`), answer generation (`generate.py`), the semantic cache (`cache.py`), the Streamlit UI (`app.py`), and eval (`quality/eval/`).
 LLMs: only NVIDIA and Google Gemini, free tier, through the `openai` SDK.
 Still out of scope: agents, the reasoning engine, human validation, stress testing, LangChain, Ollama or any local LLM, DeepSeek, OpenRouter, any paid model.

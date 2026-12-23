@@ -24,6 +24,11 @@ CHROME_TAGS = ("nav", "footer", "header", "script", "style", "noscript")
 CHROME_ROLES = ("navigation", "banner", "contentinfo")
 CHROME_IDS = ("wb-bnr", "wb-sm", "wb-info", "gc-info")
 HEADING_TAGS = ("h1", "h2", "h3", "h4", "h5", "h6")
+# Expandable boxes (<details><summary>) sit under a page heading, e.g. "Principal applicant requirements" under
+# one eligibility branch. trafilatura writes every summary as an H2, which loses that nesting, so each summary
+# becomes a heading one level below the nearest heading before it (outside any box). None before it: H2.
+SUMMARY_DEFAULT_LEVEL = 2
+MAX_HEADING_LEVEL = 6
 TABLE_BLOCK_OVERLAP = 0.5
 META_KEYS = ("url", "fetched_at", "sha256")
 # Clean stem = <slug cut to MAX_SLUG_LENGTH>-<sha256 of the raw bytes, first 8>. A fixed cut, so
@@ -170,6 +175,21 @@ def strip_chrome(soup: BeautifulSoup) -> None:
             tag.decompose()
 
 
+def _outside_box_heading(tag) -> bool:
+    return tag.name in HEADING_TAGS and tag.find_parent("details") is None
+
+
+def summaries_to_headings(soup: BeautifulSoup) -> int:
+    """Turn each <summary> into a heading one level below the nearest heading before it that is not inside a
+    box (see SUMMARY_DEFAULT_LEVEL). Returns how many were turned."""
+    summaries = soup.find_all("summary")
+    for summary in summaries:
+        previous = summary.find_previous(_outside_box_heading)
+        level = min(int(previous.name[1]) + 1, MAX_HEADING_LEVEL) if previous else SUMMARY_DEFAULT_LEVEL
+        summary.name = f"h{level}"
+    return len(summaries)
+
+
 def table_to_markdown(table) -> str:
     rows = []
     for tr in table.find_all("tr"):
@@ -231,6 +251,7 @@ def parse_html(body: bytes, url: str) -> tuple[str, dict]:
     soup = BeautifulSoup(body, "html.parser")
     fields = html_fields(soup, url)
     strip_chrome(soup)
+    summaries_to_headings(soup)
     markdown = trafilatura.extract(
         str(soup),
         url=url,

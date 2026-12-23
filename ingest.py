@@ -550,6 +550,13 @@ def fetch_urls(conn, chunk_ids: list[str]) -> dict[str, str]:
     return urls
 
 
+def fetch_page_titles(conn) -> dict[str, str]:
+    """url -> page title, for every page in Postgres (one row per page)."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT DISTINCT url, title FROM chunks")
+        return {row["url"]: row["title"] for row in cur.fetchall()}
+
+
 def print_results(rows: list[dict]) -> None:
     print(f"results: {len(rows)}")
     urls_ok = True

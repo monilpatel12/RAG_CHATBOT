@@ -1,11 +1,13 @@
-"""Hybrid retrieval: BM25 + dense -> RRF -> per-page cap -> near-duplicate collapse (optional)
--> cross-encoder rerank (optional) -> per-URL cap."""
+"""Hybrid retrieval: BM25 + dense -> RRF -> closed-program pages left out (optional) -> per-page cap
+-> near-duplicate collapse (optional) -> cross-encoder rerank (optional) -> per-URL cap.
+retrieve_many(): the same search for each of several queries, merged round-robin."""
 
 # NEAR_DUPLICATE_JACCARD = 0.75 (Dec 14, top 20 fused candidates of 40 eval questions + the PGWP query, word diffs):
 # every pair >= 0.75 was one template with only the subject swapped (college, program, form, country), like the
 # "PGWP eligibility: <college>" notices (0.74-0.93); the highest pair with different content was 0.736 (CIT 0301 vs
 # CIT 0533 document lists). The Collège Ellis notices (0.57-0.70 to the others) stay separate.
 
+import collections
 import logging
 import re
 import sys
@@ -24,6 +26,7 @@ from ingest import (
     dense_search,
     embed_texts,
     fetch_chunks,
+    fetch_page_titles,
     fetch_urls,
     load_config,
     onnx_device,
@@ -50,6 +53,17 @@ NEAR_DUPLICATES = "collapse"  # Phase B2, see above
 NEAR_DUPLICATE_JACCARD = 0.75  # chosen from data, see top of file
 SHINGLE_WORDS = 3  # word n-gram size for the Jaccard similarity
 TOKEN_RE = re.compile(r"[a-z0-9]+")
+# Closed programs ("Closed: Agri-Food Pilot: ..."): their pages are left out of the candidates unless the question
+# names the program, i.e. contains a distinctive word of the program name (the title part after "Closed:" up to the
+# next colon): a word in at most CLOSED_NAME_MAX_TITLE_SHARE of all page titles, with at least CLOSED_NAME_MIN_CHARS
+# characters, not a number. Generic words (apply, permanent, pilot, work) never count, so "Closed: How to apply"
+# pages are always left out. Found Dec 22: a closed Agri-Food Pilot page ranked first for an Express Entry bridging
+# open work permit question. Not measured by the eval yet (run_testset.py --closed-pages keep is the comparison).
+CLOSED_PAGE_MODES = ("keep", "exclude_unless_named")
+CLOSED_PAGES = "exclude_unless_named"
+CLOSED_TITLE_RE = re.compile(r"^\s*closed\s*:\s*", re.IGNORECASE)
+CLOSED_NAME_MAX_TITLE_SHARE = 0.01  # 33 of 3,365 titles on corpus v3: agri, hong, ukrainian, northern stay distinctive
+CLOSED_NAME_MIN_CHARS = 3  # "pr" (as in "PR card") must not name the Hong Kong PR pathway
 NO_RERANKER = "none"  # as rerank_model: keep the RRF order, rerank_score is None
 # RRF-fused chunks sent to the reranker.
 RERANK_CANDIDATES = 20  # eval Dec 8: R@6 0.466 vs 0.411 baseline; ~0.65 s rerank vs ~19 s
@@ -103,6 +117,7 @@ _settings = {
     "search_depth": SEARCH_DEPTH,
     "candidate_chunks_per_page": CANDIDATE_CHUNKS_PER_PAGE,
     "near_duplicates": NEAR_DUPLICATES,
+    "closed_pages": CLOSED_PAGES,
     "use_reranker": True,
     "embedding": EMBEDDING,
 }
@@ -112,6 +127,8 @@ _config = None
 _qdrant = None
 _bm25_index = None
 _bm25_lock = threading.Lock()
+_closed_words = None  # url -> distinctive words of its closed program's name (CLOSED_PAGES); built once
+_closed_lock = threading.Lock()
 
 
 def configure(
@@ -125,6 +142,7 @@ def configure(
     search_depth: int | None = None,
     candidate_chunks_per_page=_UNSET,
     near_duplicates: str | None = None,
+    closed_pages: str | None = None,
     one_chunk_per_page: bool | None = None,
 ) -> None:
     """Override defaults. Must be called before the first warm_up() or retrieve(). rerank_model may be "none".
@@ -146,6 +164,8 @@ def configure(
         raise ValueError(f"candidate_chunks_per_page must be an int >= 1 or None, got {candidate_chunks_per_page!r}")
     if near_duplicates is not None and near_duplicates not in NEAR_DUPLICATE_MODES:
         raise ValueError(f"near_duplicates must be one of {', '.join(NEAR_DUPLICATE_MODES)}, got {near_duplicates!r}")
+    if closed_pages is not None and closed_pages not in CLOSED_PAGE_MODES:
+        raise ValueError(f"closed_pages must be one of {', '.join(CLOSED_PAGE_MODES)}, got {closed_pages!r}")
     if rerank_candidates is not None and (not isinstance(rerank_candidates, int) or rerank_candidates < FINAL_TOP_K):
         raise ValueError(f"rerank_candidates must be an int >= {FINAL_TOP_K}, got {rerank_candidates!r}")
     if max_chunks_per_url is not None and (type(max_chunks_per_url) is not int or max_chunks_per_url < 1):
@@ -176,6 +196,8 @@ def configure(
         _settings["candidate_chunks_per_page"] = candidate_chunks_per_page
     if near_duplicates is not None:
         _settings["near_duplicates"] = near_duplicates
+    if closed_pages is not None:
+        _settings["closed_pages"] = closed_pages
     if embedding is not None:
         _settings["embedding"] = embedding
 
@@ -196,6 +218,7 @@ def current_settings() -> dict:
         "SEARCH_DEPTH": _settings["search_depth"],
         "CANDIDATE_CHUNKS_PER_PAGE": _settings["candidate_chunks_per_page"],
         "NEAR_DUPLICATES": _settings["near_duplicates"],
+        "CLOSED_PAGES": _settings["closed_pages"],
         "FINAL_TOP_K": FINAL_TOP_K,
     }
 
@@ -292,21 +315,54 @@ def _cap_per_url(scored: list[dict], max_per_url: int, top_k: int) -> list[dict]
     return kept
 
 
-def _ordered_candidate_ids(conn, bm25_ids: list[str], dense_ids: list[str]) -> list[str]:
-    """All RRF-fused chunk_ids, best first, at most candidate_chunks_per_page per URL. Not cut."""
+def _closed_program_words(conn) -> dict[str, set[str]]:
+    """url -> distinctive words of its closed program's name, for every closed page (see CLOSED_PAGES)."""
+    global _closed_words
+    with _closed_lock:
+        if _closed_words is None:
+            titles = fetch_page_titles(conn)
+            title_counts = collections.Counter(word for title in titles.values() for word in set(_words(title)))
+            most = CLOSED_NAME_MAX_TITLE_SHARE * len(titles)
+            _closed_words = {}
+            for url, title in titles.items():
+                match = CLOSED_TITLE_RE.match(title)
+                if match:
+                    name = title[match.end() :].split(":", 1)[0]
+                    _closed_words[url] = {
+                        word for word in _words(name)
+                        if len(word) >= CLOSED_NAME_MIN_CHARS and not word.isdigit() and title_counts[word] <= most
+                    }  # fmt: skip
+            log.info("closed-program pages: %d of %d", len(_closed_words), len(titles))
+        return _closed_words
+
+
+def _words(text: str) -> set[str]:
+    return set(TOKEN_RE.findall(text.lower()))
+
+
+def _ordered_candidate_ids(conn, query: str, bm25_ids: list[str], dense_ids: list[str]) -> tuple[list[str], int]:
+    """All RRF-fused chunk_ids, best first, without closed-program pages the query does not name (CLOSED_PAGES),
+    at most candidate_chunks_per_page per URL. Not cut. Returns the ids and how many closed-page ids were left out."""
     fused_ids = reciprocal_rank_fusion([bm25_ids, dense_ids], len(bm25_ids) + len(dense_ids))
     cap = _settings["candidate_chunks_per_page"]
-    if cap is None:
-        return fused_ids
+    leave_out_closed = _settings["closed_pages"] == "exclude_unless_named"
+    if cap is None and not leave_out_closed:
+        return fused_ids, 0
     urls = fetch_urls(conn, fused_ids)
+    closed = _closed_program_words(conn) if leave_out_closed else {}
+    query_words = _words(query)
     kept: list[str] = []
     per_url: dict[str, int] = {}
+    closed_skipped = 0
     for chunk_id in fused_ids:
         url = urls[chunk_id]
-        if per_url.get(url, 0) < cap:
+        if url in closed and not closed[url] & query_words:
+            closed_skipped += 1
+            continue
+        if cap is None or per_url.get(url, 0) < cap:
             per_url[url] = per_url.get(url, 0) + 1
             kept.append(chunk_id)
-    return kept
+    return kept, closed_skipped
 
 
 def shingles(text: str) -> set[tuple[str, ...]]:
@@ -349,13 +405,15 @@ def _collapse_near_duplicates(conn, ordered_ids: list[str], limit: int) -> tuple
     return kept, skipped
 
 
-def _candidates(conn, bm25_ids: list[str], dense_ids: list[str]) -> tuple[list[dict], int]:
-    """Up to rerank_candidates chunks, best RRF first, and how many near-duplicates were skipped."""
+def _candidates(conn, query: str, bm25_ids: list[str], dense_ids: list[str]) -> tuple[list[dict], int, int]:
+    """Up to rerank_candidates chunks, best RRF first, how many near-duplicates were skipped, and how many
+    closed-program chunks were left out."""
     limit = _settings["rerank_candidates"]
-    ordered_ids = _ordered_candidate_ids(conn, bm25_ids, dense_ids)
+    ordered_ids, closed_skipped = _ordered_candidate_ids(conn, query, bm25_ids, dense_ids)
     if _settings["near_duplicates"] == "keep":
-        return fetch_chunks(conn, ordered_ids[:limit]), 0
-    return _collapse_near_duplicates(conn, ordered_ids, limit)
+        return fetch_chunks(conn, ordered_ids[:limit]), 0, closed_skipped
+    chunks, collapsed = _collapse_near_duplicates(conn, ordered_ids, limit)
+    return chunks, collapsed, closed_skipped
 
 
 def _score(query: str, chunks: list[dict]) -> list[dict]:
@@ -376,17 +434,16 @@ def warm_up() -> None:
         _get_bm25_index(conn)
 
 
-def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
-    """Return up to top_k chunks (per-URL capped) with bm25_rank, dense_rank, rrf_rank, rerank_score.
-
-    rrf_rank is the position among the candidates (after the per-page cap and any near-duplicate collapse).
-    """
-    global last_timings, last_candidate_urls, last_scored_candidates, last_collapsed, _started
+def _search(query: str) -> tuple[list[dict], dict[str, float], int]:
+    """One query: BM25 + dense -> RRF -> candidates -> rerank (log steps 1 to 4). Returns every candidate, best
+    first, with bm25_rank, dense_rank, rrf_rank and rerank_score; the step timings (seconds); and how many
+    near-duplicates were skipped. rrf_rank is the position among the candidates (after the closed-page rule, the
+    per-page cap and any near-duplicate collapse)."""
+    global last_candidate_urls, last_scored_candidates, _started
     if not query or not query.strip():
         raise ValueError("query is empty")
     _started = True
     timings: dict[str, float] = {}
-    started = time.perf_counter()
 
     step = time.perf_counter()
     vector = _embed_query(_dense_query_text(query))
@@ -409,7 +466,7 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
         )  # fmt: skip
 
         step = time.perf_counter()
-        chunks, collapsed = _candidates(conn, bm25_ids, dense_ids)  # "fetch" includes the collapse
+        chunks, collapsed, closed_skipped = _candidates(conn, query, bm25_ids, dense_ids)  # "fetch" includes the collapse
         timings["fetch"] = time.perf_counter() - step
 
     bm25_ranks = _rank_lookup(bm25_ids)
@@ -424,8 +481,8 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
     scored = _score(query, chunks)
     timings["rerank"] = time.perf_counter() - step
     log.info(
-        "4 RERANK  %d fused candidates (%d near-duplicates skipped) in %.0f ms",
-        len(scored), collapsed, timings["rerank"] * 1000,
+        "4 RERANK  %d fused candidates (skipped: %d near-duplicates, %d closed-program chunks) in %.0f ms",
+        len(scored), collapsed, closed_skipped, timings["rerank"] * 1000,
     )  # fmt: skip
     last_scored_candidates = [
         {
@@ -436,7 +493,10 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
         }
         for chunk in scored
     ]
-    results = _cap_per_url(scored, _settings["max_chunks_per_url"], top_k)
+    return scored, timings, collapsed
+
+
+def _log_results(results: list[dict]) -> None:
     log.info("5 TO LLM  best %d chunks:", len(results))
     for n, chunk in enumerate(results, start=1):
         score = "none" if chunk["rerank_score"] is None else f"{chunk['rerank_score']:.2f}"
@@ -445,9 +505,74 @@ def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
             n, score, chunk["bm25_rank"], chunk["dense_rank"], chunk["section"], _short_url(chunk["url"]),
         )  # fmt: skip
 
+
+def retrieve(query: str, top_k: int = FINAL_TOP_K) -> list[dict]:
+    """Return up to top_k chunks (per-URL capped) with bm25_rank, dense_rank, rrf_rank, rerank_score."""
+    global last_timings, last_collapsed
+    started = time.perf_counter()
+    scored, timings, collapsed = _search(query)
+    results = _cap_per_url(scored, _settings["max_chunks_per_url"], top_k)
+    _log_results(results)
     timings["total"] = time.perf_counter() - started
     last_timings = timings
     last_collapsed = collapsed
+    return results
+
+
+def _merge_round_robin(ranked: list[list[dict]], max_per_url: int, top_k: int) -> list[dict]:
+    """Take each list's best chunk not taken yet in turn (list 1, list 2, ..., then again), keeping at most
+    max_per_url per URL, until top_k or every list is used up."""
+    taken: list[dict] = []
+    taken_ids: set[str] = set()
+    per_url: collections.Counter = collections.Counter()
+    positions = [0] * len(ranked)
+    while len(taken) < top_k:
+        took_any = False
+        for index, chunks in enumerate(ranked):
+            while positions[index] < len(chunks) and len(taken) < top_k:
+                chunk = chunks[positions[index]]
+                positions[index] += 1
+                if chunk["chunk_id"] in taken_ids or per_url[chunk["url"]] >= max_per_url:
+                    continue
+                taken.append(chunk)
+                taken_ids.add(chunk["chunk_id"])
+                per_url[chunk["url"]] += 1
+                took_any = True
+                break
+        if not took_any:
+            break
+    return taken
+
+
+def retrieve_many(queries: list[str], top_k: int = FINAL_TOP_K) -> list[dict]:
+    """The parts of one question: each query is searched as in retrieve(), then the ranked lists are merged
+    round-robin, so every part gets chunks (see _merge_round_robin). One query: the same as retrieve().
+    last_timings adds up the steps of all searches; last_scored_candidates and last_candidate_urls join them."""
+    global last_timings, last_collapsed, last_candidate_urls, last_scored_candidates
+    if not queries:
+        raise ValueError("no queries")
+    if len(queries) == 1:
+        return retrieve(queries[0], top_k)
+    started = time.perf_counter()
+    ranked: list[list[dict]] = []
+    timings: collections.Counter = collections.Counter()
+    collapsed = 0
+    candidate_urls: list[str] = []
+    scored_candidates: list[dict] = []
+    for number, query in enumerate(queries, start=1):
+        log.info("search %d of %d", number, len(queries))
+        scored, search_timings, skipped = _search(query)
+        ranked.append(scored)
+        timings.update(search_timings)
+        collapsed += skipped
+        candidate_urls += last_candidate_urls
+        scored_candidates += last_scored_candidates
+    results = _merge_round_robin(ranked, _settings["max_chunks_per_url"], top_k)
+    _log_results(results)
+    last_timings = {**timings, "total": time.perf_counter() - started}
+    last_collapsed = collapsed
+    last_candidate_urls = candidate_urls
+    last_scored_candidates = scored_candidates
     return results
 
 

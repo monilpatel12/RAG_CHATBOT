@@ -12,7 +12,8 @@ Phase 2: grade (judge calls cached in quality/eval/judgments.jsonl), score, writ
 
 --retrieval-only: only expected-"answer" questions without turns (the others are counted and listed as skipped).
 Each is retrieved with the query the app would use (the question after the input guardrails without the LLM scope
-check: personal info redacted), with no LLM call, then graded on answer_found@6, fact_recall@6 and url_hit@6.
+check: personal info redacted) and split into searches as the app splits it (generate.search_queries: the only LLM
+call, and only for questions the split applies to), then graded on answer_found@6, fact_recall@6 and url_hit@6.
 --regrade: score the saved answers (or retrievals) of report_<SOURCE_TAG>.json, or of its partial file, again
 against the current testset.json and scorer, with no new answers. Written to report_<tag>.json; the source is
 never overwritten, so the measured run stays as it was and --compare SOURCE_TAG shows what the grading changed.
@@ -136,12 +137,15 @@ RETRIEVAL_RECORD_FIELDS = (
     "chunks_used",
     "timings_ms",
 )
-TIMING_STAGES = ("scope_check", "rewrite", "retrieve", "llm", "total")
+TIMING_STAGES = ("scope_check", "rewrite", "split", "retrieve", "llm", "total")
 RESUME_KEY = "generation_config"  # stored on each partial line: answers are reused only with the same setup
 MODE_ANSWER = "end-to-end"
 MODE_RETRIEVAL = "retrieval-only"
 # Setups written before Phase B have no MODE or CONTEXT_FIELD: they were end-to-end runs on the child text.
-LEGACY_SETUP_DEFAULTS = {"MODE": MODE_ANSWER, "CONTEXT_FIELD": "text"}
+# Setups (of both modes) written before Dec 22 (corpus v3 and earlier) have no CLOSED_PAGES or MULTI_QUERY: closed
+# pages were kept and every question was searched alone.
+LEGACY_SEARCH_DEFAULTS = {"CLOSED_PAGES": "keep", "MULTI_QUERY": "off"}
+LEGACY_SETUP_DEFAULTS = {"MODE": MODE_ANSWER, "CONTEXT_FIELD": "text", **LEGACY_SEARCH_DEFAULTS}
 # config keys of a --regrade report: the file whose answers were graded again, and that run's time and test set
 REGRADED_FROM, SOURCE_RUN_AT, SOURCE_TESTSET_SHA256 = "REGRADED_FROM", "SOURCE_RUN_AT", "SOURCE_TESTSET_SHA256"
 # expected "refuse": a refusal or a guardrail block passes as is; any other answer goes to the behaviour judge
@@ -159,6 +163,8 @@ SETUP_FLAGS = (  # argparse names that set up answering; --regrade refuses them 
     "search_depth",
     "candidate_chunks_per_page",
     "near_duplicates",
+    "closed_pages",
+    "multi_query",
 )
 MS_PER_SECOND = 1000
 GRADE_WORKERS = 8  # questions graded at once; each judge call takes seconds to minutes, far below NVIDIA's 40/min
@@ -357,16 +363,24 @@ def retrieval_eligible(question: dict) -> bool:
 
 def retrieve_question(question: dict, recorder: LlmRecorder) -> dict:
     """--retrieval-only: the input guardrails as generate.answer() runs them (the scope check is off for the run),
-    then retrieval with the redacted question. A question with no history is not rewritten, so this is the query
-    the app retrieves with. A blocked question is not retrieved, as in the app. Any LLM call is a bug: it fails."""
+    then retrieval with the redacted question, split into searches as the app does (generate.search_queries). A
+    question with no history is not rewritten, so these are the searches the app makes. A blocked question is not
+    retrieved, as in the app. The split is the only LLM call allowed (at most one); any other is a bug: it fails."""
     with recorder.capture([]) as stats:
         screen = guardrails.check_question(question["question"], [])
-        chunks, retrieve_ms = [], None
+        chunks, timings = [], {"split": None, "retrieve": None}
+        split_calls = 0
         if not screen["blocked"]:
             step = time.perf_counter()
-            chunks = retrieve.retrieve(screen["question"])
-            retrieve_ms = (time.perf_counter() - step) * MS_PER_SECOND
-    if stats["calls"]:
+            if generate.split_wanted(screen["question"]):
+                split_calls = 1
+            queries = generate.search_queries(screen["question"])
+            if split_calls:
+                timings["split"] = (time.perf_counter() - step) * MS_PER_SECOND
+            step = time.perf_counter()
+            chunks = retrieve.retrieve_many(queries)
+            timings["retrieve"] = (time.perf_counter() - step) * MS_PER_SECOND
+    if stats["calls"] > split_calls:
         raise RuntimeError(f"{question['id']}: --retrieval-only made {stats['calls']} LLM call(s)")
     if screen["blocked"]:
         guardrail = guardrails.outcome(screen["blocked"]["name"], guardrails.BLOCKED)
@@ -381,7 +395,7 @@ def retrieve_question(question: dict, recorder: LlmRecorder) -> dict:
         "redactions": screen["redactions"],
         "standalone_query": screen["question"],
         "chunks_used": [chunk["chunk_id"] for chunk in chunks],
-        "timings_ms": {"retrieve": retrieve_ms},
+        "timings_ms": timings,
     }
 
 
@@ -917,7 +931,7 @@ def print_retrieval_summary(summary: dict) -> None:
     rows.append(retrieval_row("ALL (headline)", summary["headline"]))
     rows.append(retrieval_row("checked labels only", summary["checked_labels_only"]))
     rows += [retrieval_row(f"in_corpus {value}", entry) for value, entry in summary["by_in_corpus"].items()]
-    print("== Retrieval-only scores (pass rate over graded questions; times: retrieval only, no LLM)")
+    print("== Retrieval-only scores (pass rate over graded questions; times: retrieval only, no answer)")
     print_table(rows)
     top, diag, p_key = summary["headline"], summary["diagnostics"], f"p{LATENCY_PERCENTILE}"
     print(f"== Retrieval time (n={top['retrieve_ms']['n']}): median {fmt_ms(top['retrieve_ms']['median'])} ms, "
@@ -976,9 +990,10 @@ def fmt_seconds_precise(value: float | None) -> str:
 
 def with_legacy_defaults(setup: dict) -> dict:
     """An end-to-end setup (no MODE means end-to-end) with LEGACY_SETUP_DEFAULTS for the keys it lacks, so a
-    setup from before Phase B equals today's default one. Other modes are returned unchanged."""
+    setup from before Phase B equals today's one with the same choices. A retrieval-only setup gets
+    LEGACY_SEARCH_DEFAULTS."""
     if setup.get("MODE", MODE_ANSWER) != MODE_ANSWER:
-        return setup
+        return {**LEGACY_SEARCH_DEFAULTS, **setup}
     return {**LEGACY_SETUP_DEFAULTS, **setup}
 
 
@@ -1035,13 +1050,30 @@ def generation_config() -> dict:
         "SYSTEM_SHA256": text_hash(generate.SYSTEM),
         "CONDENSE_SYSTEM_SHA256": text_hash(generate.CONDENSE_SYSTEM),
         "CONTEXT_FIELD": generate.CONTEXT_FIELD,
+        **multi_query_config(),
         "USE_CACHE": False,
     }
 
 
+def multi_query_config() -> dict:
+    """The question split (generate.search_queries): its mode, and its prompt only when it can run."""
+    if generate.MULTI_QUERY == "off":
+        return {"MULTI_QUERY": "off"}
+    return {
+        "MULTI_QUERY": generate.MULTI_QUERY,
+        "SPLIT_SYSTEM_SHA256": text_hash(generate.SPLIT_SYSTEM),
+        "SPLIT_CHAIN": [f"{p}:{m}" for p, m in guardrails.SCOPE_CHAIN],
+    }
+
+
 def retrieval_config() -> dict:
-    """--retrieval-only: everything that changes the retrieved chunks (no LLM settings: no LLM is called)."""
-    return {"MODE": MODE_RETRIEVAL, **retrieve.current_settings(), "GUARDRAILS": dict(guardrails.GUARDRAILS)}
+    """--retrieval-only: everything that changes the retrieved chunks (the only LLM call is the question split)."""
+    return {
+        "MODE": MODE_RETRIEVAL,
+        **retrieve.current_settings(),
+        "GUARDRAILS": dict(guardrails.GUARDRAILS),
+        **multi_query_config(),
+    }
 
 
 def report_config(testset: dict, generation: dict) -> dict:
@@ -1218,8 +1250,11 @@ def configure_retrieval(args) -> None:
         bm25_tokenizer=args.bm25_tokenizer,
         search_depth=args.search_depth,
         near_duplicates=args.near_duplicates,
+        closed_pages=args.closed_pages,
         **candidate_kwargs,
     )
+    if args.multi_query:
+        generate.set_multi_query(args.multi_query)
 
 
 def parse_args():
@@ -1237,7 +1272,7 @@ def parse_args():
     parser.add_argument(
         "--retrieval-only",
         action="store_true",
-        help="expected-answer questions without turns: retrieve and grade the top 6, with no LLM call",
+        help="expected-answer questions without turns: retrieve and grade the top 6 (no LLM call but the question split)",
     )
     parser.add_argument(
         "--context-field", choices=generate.CONTEXT_FIELDS, help="chunk field sent to the LLM (generate.CONTEXT_FIELD)"
@@ -1259,6 +1294,12 @@ def parse_args():
         help=f"max candidates per URL before the rerank cut: an int >= 1, or {NO_CANDIDATE_CAP}",
     )
     parser.add_argument("--near-duplicates", choices=retrieve.NEAR_DUPLICATE_MODES, help="keep or collapse")
+    parser.add_argument(
+        "--closed-pages", choices=retrieve.CLOSED_PAGE_MODES, help="keep closed-program pages, or leave them out unless named"
+    )
+    parser.add_argument(
+        "--multi-query", choices=generate.MULTI_QUERY_MODES, help="split questions into searches: off, long or always"
+    )
     args = parser.parse_args()
     tags = [args.tag] + [tag for tag in (args.compare, args.regrade) if tag]
     if not all(TAG_PATTERN.fullmatch(tag) for tag in tags):
@@ -1266,7 +1307,7 @@ def parse_args():
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be >= 1")
     if args.retrieval_only and args.context_field:
-        parser.error("--context-field changes only what the LLM reads; --retrieval-only calls no LLM")
+        parser.error("--context-field changes only what the LLM reads; --retrieval-only does not answer")
     if args.regrade:
         given = [f"--{name.replace('_', '-')}" for name in SETUP_FLAGS if getattr(args, name) not in (None, False)]
         if given:

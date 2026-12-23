@@ -26,6 +26,10 @@ CHILD_MAX_TOKENS = 450
 PARENT_MIN_TOKENS = 1200
 PARENT_MAX_TOKENS = 1500
 BLOCK_SEPARATOR = "\n\n"
+# A child cut at an H3 gets "H2 > H3" as its heading line, so two same-named H3s on one page (e.g. "Principal
+# applicant requirements" under two eligibility branches) differ in the text that is embedded, indexed and reranked.
+# The record's "section" stays the H3 alone (shown in the app's sources).
+HEADING_PATH_SEPARATOR = " > "
 # URL path prefixes (compared lowercased) that are out of scope.
 EXCLUDED_PATH_PREFIXES = (
     # Corporate pages (reports, research, briefing binders) are out of scope for applicants.
@@ -160,13 +164,20 @@ def with_prefix(title: str, section: str, body: str) -> str:
     return f"{title}\n{section}\n\n{body.strip()}"
 
 
+def heading_path(block: Block) -> str:
+    """The block's heading line: "H2 > H3" when it was cut at an H3, else its section."""
+    if block.section == block.parent_section:
+        return block.section
+    return f"{block.parent_section}{HEADING_PATH_SEPARATOR}{block.section}"
+
+
 def parent_size(blocks: list[Block]) -> int:
     return token_count(join_blocks(blocks))
 
 
 def child_sizer(title: str):
     def size(blocks: list[Block]) -> int:
-        return token_count(with_prefix(title, blocks[0].section, join_blocks(blocks)))
+        return token_count(with_prefix(title, heading_path(blocks[0]), join_blocks(blocks)))
 
     return size
 
@@ -303,11 +314,12 @@ def parent_groups(markdown: str, title: str) -> list[list[Block]]:
     return pack(pieces, parent_size, PARENT_MIN_TOKENS, PARENT_MAX_TOKENS)
 
 
-def child_groups(parent: list[Block], title: str) -> list[tuple[str, str]]:
+def child_groups(parent: list[Block], title: str) -> list[tuple[str, str, str]]:
+    """(section, heading line, body) per child."""
     size = child_sizer(title)
     pieces = split_each(parent, size, CHILD_MAX_TOKENS)
     groups = pack(pieces, size, CHILD_MIN_TOKENS, CHILD_MAX_TOKENS)
-    return [(group[0].section, join_blocks(group)) for group in groups]
+    return [(group[0].section, heading_path(group[0]), join_blocks(group)) for group in groups]
 
 
 def document_type(url: str) -> str:
@@ -443,8 +455,8 @@ def chunk_document(path: Path) -> tuple[list[dict], int, int, int]:
         if not in_range(token_count(parent_body), PARENT_MIN_TOKENS, PARENT_MAX_TOKENS):
             parents_outside += 1
         parent_text = with_prefix(title, parent_section, parent_body)
-        for child_index, (section, child_body) in enumerate(child_groups(parent, title)):
-            text = with_prefix(title, section, child_body)
+        for child_index, (section, heading_line, child_body) in enumerate(child_groups(parent, title)):
+            text = with_prefix(title, heading_line, child_body)
             child_tokens = token_count(text)
             if child_tokens > CHILD_MAX_TOKENS:
                 raise RuntimeError(
