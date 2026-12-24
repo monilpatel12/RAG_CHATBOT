@@ -1,0 +1,9 @@
+# Hugging Face Space (Dockerfile): only what app.py needs, CPU builds.
+# Same versions as requirements.txt, with fastembed / onnxruntime in place of the -gpu builds.
+# The pipeline tools (scrapy, trafilatura, PyMuPDF, protego, beautifulsoup4, tiktoken) are not needed:
+# the app reads chunks and vectors from Postgres (DATABASE_URL).
+psycopg[binary]==3.3.9
+onnxruntime==1.26.0
+fastembed==0.9.1
+streamlit==1.62.0
+openai==3.62.2

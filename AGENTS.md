@@ -37,6 +37,7 @@ Phase 1 data scripts live in `pipeline/` (run them from the project root, e.g. `
 - `cache.py` — semantic query cache only
 - `quality/guardrails.py` — guardrail checks on the way in (length, personal info, injection patterns, scope) and on the way out (citation retry, prompt leak), each with a switch; `--self-test` runs its example table
 - `app.py` — Streamlit UI only
+- `Dockerfile`, `requirements-space.txt`, `.dockerignore` — Hugging Face Space image only (CPU, models baked in, secrets from the Space settings)
 - `quality/eval/fetch_helpcentre_questions.py` — collect HelpCentre eval questions
 - `quality/eval/run_eval.py` — run eval, write results
 - `quality/eval/judge.py` — grade retrieved passages against the official answers, compare runs

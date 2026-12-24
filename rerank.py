@@ -7,7 +7,7 @@ from ingest import check_onnx_provider, onnx_options
 # Default; set_model() may override before loading (bge-reranker-base stays available via eval --rerank-model).
 # judged eval Dec 14 (Step E, n=98): Answered@6 69 vs 60 without a reranker, 64 for bge-reranker-v2-m3 (6 s); ~0.6 s per query on the GPU
 RERANK_MODEL = "BAAI/bge-reranker-base"
-RERANK_THREADS = 8  # ONNX_DEVICE=cpu only
+RERANK_THREADS = 8  # ONNX_DEVICE=cpu only; env ONNX_THREADS overrides it
 RERANK_BATCH_SIZE = 16  # small batches keep RAM low
 
 _model_name = RERANK_MODEL

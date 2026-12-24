@@ -1,3 +1,14 @@
+---
+title: IRCC RAG Chatbot
+emoji: 🍁
+colorFrom: red
+colorTo: gray
+sdk: docker
+app_port: 8501
+pinned: false
+short_description: Cited answers to Canadian immigration questions
+---
+
 # IRCC RAG Chatbot
 
 A retrieval-augmented assistant that answers Canadian immigration questions from official IRCC pages on canada.ca (plus IRCC PDF guides and HelpCentre answers). It cites every fact, says plainly when its documents do not cover a question, removes personal information before anything leaves the machine, and streams the answer as it is written.
@@ -117,14 +128,35 @@ Windows, an NVIDIA GPU with CUDA 12, Docker Desktop, Python 3.11.
 
    The terminal shows a trace of each question, never its text or the answer. Every line it causes carries the same `[id]`, from `question:` (length, earlier messages, cache) through the guardrails, cache, the retrieval steps (the `5 TO LLM` list numbers the chunks sent to the LLM), each LLM call (model, tokens, latency) and any rewrite, failed citation check or stream reset, to `done:` (outcome, model, which chunks were cited, step times in ms). To see why an answer is weak, compare the `5 TO LLM` list with `cited`. Set `APP_LOG_LEVEL=DEBUG` before starting the app to also see the top dense matches per search.
 
+## Host for free (Hugging Face Space + Neon)
+
+No card is needed on either service. The free Space CPU has 2 vCPUs and 16 GB of memory; the two models alone are 3.4 GB.
+
+1. **Database on Neon:** create a Neon project, then copy the local database into it. In cmd, with `DATABASE_URL` (Neon's pooled string) in `.env`:
+
+   ```
+   docker compose exec -T postgres pg_dump -U ircc -d ircc -Fc --no-owner --no-acl --exclude-table-data=query_cache -f /tmp/ircc.dump
+   for /f "tokens=1,* delims==" %a in ('findstr /b "DATABASE_URL=" .env') do @set "NEON_URL=%b"
+   set "NEON_URL=%NEON_URL:-pooler=%"
+   docker compose exec -T postgres pg_restore --no-owner --no-acl -d "%NEON_URL%" /tmp/ircc.dump
+   docker compose exec -T postgres rm /tmp/ircc.dump
+   ```
+
+   The restore uses the direct host (`-pooler` removed); the app uses the pooled one. Check with `retrieve.py "how do I extend my work permit"`.
+2. **Space:** create a Space with the Docker SDK on the free CPU hardware. Under Settings → Variables and secrets, add the secrets `DATABASE_URL`, `NVIDIA_API_KEY` and `GEMINI_API_KEY`. `ONNX_DEVICE=cpu` and `ONNX_THREADS=2` (the free CPU has 2 vCPUs) are already set in the `Dockerfile`.
+3. **Push:** `git remote add space https://huggingface.co/spaces/USER/SPACE`, then `git push space main` (password: a Hugging Face access token with write rights).
+
+The `Dockerfile` installs `requirements-space.txt` (CPU builds, no pipeline tools) and downloads both models into the image, so the first build is slow. `.dockerignore` keeps `.env`, the venvs, `data/` and the eval files out of the image. The block at the top of this README is the Space's settings (Docker, port 8501). A free Space sleeps after 48 hours without visitors and wakes on the next visit; the Neon database also sleeps when idle and wakes on the first query.
+
 ## Files
 
 | Step | Files |
 |------|-------|
 | Collect | `pipeline/`: `sitemap_check.py`, `fetch_missing.py`, `fetch_helpcentre.py`, `fetch_pdfs.py`; `scraper.py` (the original crawl) |
-| Process | `pipeline/parse.py` → `pipeline/chunk.py` → `ingest.py` (root; Postgres) → `pipeline/embed_gpu.py` (Qwen3, the default collection) |
+| Process | `pipeline/parse.py` → `pipeline/chunk.py` → `ingest.py` (root; Postgres) → `pipeline/embed_gpu.py` (Qwen3, the pgvector table) |
 | Answer | `retrieve.py` (BM25 + dense → RRF → `rerank.py`), `generate.py`, `llm.py`, `cache.py`, `quality/guardrails.py` |
 | UI | `app.py` |
+| Host | `Dockerfile`, `requirements-space.txt`, `.dockerignore` (Hugging Face Space) |
 | Checks | `pipeline/check_ingest.py`, `pipeline/count_raw.py`, `quality/stress.py` |
 | Eval | `quality/eval/run_testset.py` on `quality/eval/testset.json` (main), `quality/eval/judge.py`; `quality/eval/run_eval.py` (older HelpCentre retrieval eval). Old results: `quality/eval/archive/` |
 

@@ -31,7 +31,9 @@ UPSERT_BATCH_SIZE = 256
 # layer, so FastEmbed's default of 256 can use many GB of RAM.
 EMBED_BATCH_SIZE = 32
 # CPU threads for ONNX (ONNX_DEVICE=cpu only); leaves the rest of the machine usable during ingest.
+# env ONNX_THREADS overrides this and rerank.py RERANK_THREADS (e.g. 2 on a 2-vCPU host).
 EMBED_THREADS = 8
+ONNX_THREADS_ENV = "ONNX_THREADS"
 # Where the ONNX models (embedder, reranker) run: env ONNX_DEVICE, "cuda" or "cpu".
 ONNX_DEVICE_ENV = "ONNX_DEVICE"
 DEFAULT_ONNX_DEVICE = "cuda"
@@ -268,13 +270,24 @@ def onnx_device() -> str:
     return device
 
 
+def onnx_threads(default: int) -> int:
+    """CPU threads for one ONNX model: env ONNX_THREADS if set (a positive integer), else the caller's default."""
+    raw = os.environ.get(ONNX_THREADS_ENV, "").strip()
+    if not raw:
+        return default
+    if not raw.isdigit() or int(raw) < 1:
+        raise ValueError(f"{ONNX_THREADS_ENV} must be a positive integer, got {raw!r}")
+    return int(raw)
+
+
 def onnx_options(threads: int) -> dict:
-    """Keyword arguments for a FastEmbed model on ONNX_DEVICE. For cuda, loads the CUDA/cuDNN DLLs once."""
+    """Keyword arguments for a FastEmbed model on ONNX_DEVICE. For cuda, loads the CUDA/cuDNN DLLs once.
+    threads is the default CPU thread count; env ONNX_THREADS overrides it."""
     global _cuda_dlls_loaded
     device = onnx_device()
     provider = ONNX_PROVIDERS[device]
     if device == "cpu":
-        return {"providers": [provider], "threads": threads}
+        return {"providers": [provider], "threads": onnx_threads(threads)}
     import onnxruntime
 
     if not _cuda_dlls_loaded:

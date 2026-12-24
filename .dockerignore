@@ -1,0 +1,18 @@
+# Never in the image: secrets and local environments.
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+.venv/
+.venv-gpu/
+venv/
+.git/
+__pycache__/
+*.py[cod]
+
+# Not used by the app: chunks, vectors and the BM25 rows come from Postgres.
+data/
+pipeline/
+docs/
+quality/eval/
+quality/stress*.json

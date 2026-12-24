@@ -327,7 +327,9 @@ Corpus v3 and the B3 defaults are in place. Suggested order (one GPU job at a ti
 - Copy: 18,361 / 18,361 vectors, 0 skipped, 0 with changed text; `embed_gpu.py` left 0; `check_ingest.py`: chunks = vectors = `chunks.jsonl` = 18,361.
 - `retrieve.py "how do I extend my work permit"`: the same 6 pages in the same order as on Qdrant, same rerank scores (to 3 decimals) and BM25 / dense / RRF ranks; dense 55 ms (Qdrant 90 ms). That run used `ONNX_DEVICE=cpu` (rerank 3,988 ms vs 373 ms on cuda), a preview of the CPU-only Space.
 - `report_r4_pgvector` vs `report_r4_cap_page` (115 questions, retrieval only): found@6 0.522 = 0.522, precision@6 0.339 = 0.339, url@6 0.674 = 0.674, fact recall@6 0.668 -> 0.664. 110 of 115 questions retrieve the same 6 chunks; 5 (hc-1186, hc-1446, hc-1477, m-016, m-027) differ by one chunk; only hc-1446 changed a score (fact recall 0.5 -> 0). Retrieval median 0.42 -> 0.48 s, p95 0.45 -> 0.51 s.
-- Kept pgvector. Next: copy the database to Neon (`pg_dump` / `pg_restore`), then the Space.
+- Kept pgvector.
+- Neon (Dec 23): restored from a local dump (cache rows left out) over the direct host; Postgres 18 on Neon, 314 MB. Counts on Neon: chunks = vectors = 18,361, HNSW index present, cache empty. `retrieve.py "how do I extend my work permit"` through the pooled `DATABASE_URL`: the same 6 pages and rerank scores as local; dense 251 ms, fetch 436 ms, total 5,014 ms (CPU rerank 3,831 ms).
+- Space files (Dec 23, owner approved): `Dockerfile` (python:3.11-slim, user 1000, `ONNX_DEVICE=cpu`, `ONNX_THREADS=2`, both models downloaded at build), `requirements-space.txt`, `.dockerignore`, and the Space settings block at the top of `README.md`. Not built yet: the first build runs on Hugging Face. `ingest.py onnx_threads()`: env `ONNX_THREADS` overrides the CPU thread count of the embedder and the reranker (default 8 each), for the 2-vCPU Space.
 
 ---
 
