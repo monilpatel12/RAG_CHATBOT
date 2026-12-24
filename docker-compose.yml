@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16  # Postgres 16 with the pgvector extension (dense vectors)
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -15,14 +15,5 @@ services:
       timeout: 5s
       retries: 5
 
-  qdrant:
-    image: qdrant/qdrant
-    ports:
-      - "${QDRANT_HTTP_PORT}:6333"
-      - "${QDRANT_GRPC_PORT}:6334"
-    volumes:
-      - qdrant_data:/qdrant/storage
-
 volumes:
   postgres_data:
-  qdrant_data:

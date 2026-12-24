@@ -34,7 +34,7 @@ flowchart TB
 
     subgraph DB["DATABASE LAYER (Docker Compose)"]
         PG[("PostgreSQL<br/>chunks, metadata, query_cache")]
-        QD[("Qdrant<br/>vectors only")]
+        QD[("pgvector in PostgreSQL<br/>ircc_chunks_qwen3 vectors")]
     end
 
     subgraph ONLINE["QUERY PIPELINE (online)"]
@@ -83,7 +83,7 @@ What changed since the baseline (Phases B to E):
 - **Streaming (Phase C):** `llm.stream_complete()` and `generate.answer_stream()`. Reasoning is never shown. The chain fails over silently only before the first text; after it, a failure is shown as a retry. Citation and prompt-leak checks run on the complete answer, and a failed check replaces the streamed text. Sources appear only after the checks pass. The non-streaming `answer()` stays for the eval.
 - **Data refresh and HelpCentre (Phase D):** `sitemap_check.py` lists new, changed and removed URLs; `fetch_missing.py` fetches them (capped per run, resumable). `fetch_helpcentre.py` adds HelpCentre answers as `doc_type: helpcentre_qa`. **Hold-out:** no HelpCentre answer whose qnum is in the eval sets is fetched or chunked, and `chunk.py` also skips one whose question text equals an eval question, so the eval cannot read its own answers.
 - **Retrieval fixes (Dec 22, after the final testing pass; not measured yet):** each chunk's heading line holds its heading path ("parent > section"), and collapsible `<details>` boxes are parsed as sub-headings, so repeated sections such as "Principal applicant requirements" on a 3-branch page say which branch they belong to (corpus v4). Pages of closed programs ("Closed: …" titles) leave the candidates unless the question names the program. A cap per section of a page (instead of per page) was tried and not kept: 58 vs 60 of 115 on answer_found@6 (`report_r4_v4.json`, `report_r4_cap_page.json`). A question of 200+ characters or with 2+ question marks is split by one small LLM call into 2–3 searches, searched along with the whole question and merged round-robin. Each is a switch (`run_testset.py --closed-pages`, `--multi-query`); the runs and the rules that decide them are in `docs/ROADMAP.md`.
-- **Failure messages (Phase E1):** a stopped Postgres or Qdrant, a missing API key, and every model failing or cooling down each give one clear line in the CLI (exit 1) and a clear message in the app, never a hang or a stack trace.
+- **Failure messages (Phase E1):** a stopped Postgres, a missing API key, and every model failing or cooling down each give one clear line in the CLI (exit 1) and a clear message in the app, never a hang or a stack trace.
 
 ## Run locally
 
@@ -91,7 +91,7 @@ Windows, an NVIDIA GPU with CUDA 12, Docker Desktop, Python 3.11.
 
 1. **Python:** the project venv is `.venv-gpu`. Install with `.venv-gpu\Scripts\python.exe -m pip install -r requirements.txt`, then follow the onnxruntime notes at the top of `requirements.txt` (PyMuPDF pulls the CPU `onnxruntime`, which must be replaced by `onnxruntime-gpu`). Never install `fastembed` or `onnxruntime` into this venv.
 2. **Secrets:** copy `.env.example` to `.env` and fill `NVIDIA_API_KEY` and `GEMINI_API_KEY`. `POSTGRES_PORT=5433` because `docker-compose.yml` maps host port 5433 to the container's 5432. `.env` is git-ignored.
-3. **Databases:** start Docker Desktop, then `docker compose up -d` and check `docker ps` for postgres and qdrant.
+3. **Databases:** start Docker Desktop, then `docker compose up -d` and check `docker ps` for postgres (image `pgvector/pgvector:pg16`). To host the app, set `DATABASE_URL` (e.g. a Neon connection string) instead of the `POSTGRES_*` values.
 4. **Build the corpus** (from the project root; the fetch steps can take hours, so run them in a plain terminal):
 
    ```
@@ -106,7 +106,7 @@ Windows, an NVIDIA GPU with CUDA 12, Docker Desktop, Python 3.11.
    .venv-gpu\Scripts\python.exe pipeline\check_ingest.py
    ```
 
-   `fetch_missing.py` and `fetch_helpcentre.py` stop after a per-run cap and continue on the next run. New pages can link new PDFs: `pipeline\fetch_pdfs.py` collects them from the saved HTML (optional; use `--dry-run` to count first). Ingest and embedding are resumable: only new or changed chunks are embedded. `check_ingest.py` shows the Postgres count and the Qdrant count of the bge-base collection `ircc_chunks` (not yet the default `ircc_chunks_qwen3`; see the Backlog). After a rebuild, clear the answer cache (`.venv-gpu\Scripts\python.exe cache.py --clear`) and restart the app (the BM25 index is built in memory at start).
+   `fetch_missing.py` and `fetch_helpcentre.py` stop after a per-run cap and continue on the next run. New pages can link new PDFs: `pipeline\fetch_pdfs.py` collects them from the saved HTML (optional; use `--dry-run` to count first). `ingest.py --ingest` stores the chunks; `pipeline\embed_gpu.py` embeds only new or changed chunks into the pgvector table `ircc_chunks_qwen3`. `check_ingest.py` shows the Postgres chunk count and the vector count. After a rebuild, clear the answer cache (`.venv-gpu\Scripts\python.exe cache.py --clear`) and restart the app (the BM25 index is built in memory at start).
 5. **Run the app:**
 
    ```
@@ -115,7 +115,7 @@ Windows, an NVIDIA GPU with CUDA 12, Docker Desktop, Python 3.11.
 
    The first question loads the models on the GPU and is slower. For the CLI: `.venv-gpu\Scripts\python.exe generate.py --stream "How do I extend my study permit?"` (`--no-cache` skips the cache).
 
-   The terminal shows a trace of each question, never its text or the answer. Every line it causes carries the same `[id]`, from `question:` (length, earlier messages, cache) through the guardrails, cache, the retrieval steps (the `5 TO LLM` list numbers the chunks sent to the LLM), each LLM call (model, tokens, latency) and any rewrite, failed citation check or stream reset, to `done:` (outcome, model, which chunks were cited, step times in ms). To see why an answer is weak, compare the `5 TO LLM` list with `cited`. Set `APP_LOG_LEVEL=DEBUG` before starting the app to also see Qdrant's top matches per search.
+   The terminal shows a trace of each question, never its text or the answer. Every line it causes carries the same `[id]`, from `question:` (length, earlier messages, cache) through the guardrails, cache, the retrieval steps (the `5 TO LLM` list numbers the chunks sent to the LLM), each LLM call (model, tokens, latency) and any rewrite, failed citation check or stream reset, to `done:` (outcome, model, which chunks were cited, step times in ms). To see why an answer is weak, compare the `5 TO LLM` list with `cited`. Set `APP_LOG_LEVEL=DEBUG` before starting the app to also see the top dense matches per search.
 
 ## Files
 

@@ -1,4 +1,4 @@
-"""Store chunk metadata in PostgreSQL, vectors in Qdrant, and retrieve with BM25 + dense RRF."""
+"""Store chunks in PostgreSQL and their vectors in pgvector tables; BM25, dense search and RRF for retrieve.py."""
 
 import argparse
 import hashlib
@@ -7,26 +7,22 @@ import logging
 import math
 import os
 import re
-import uuid
 from datetime import date
 from pathlib import Path
 
 import psycopg
+from psycopg import sql
 from psycopg.rows import dict_row
 from py_rust_stemmers import SnowballStemmer
-from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, PointIdsList, PointStruct, VectorParams
 
 ROOT = Path(__file__).resolve().parent
 CHUNKS_PATH = ROOT / "data" / "chunks.jsonl"
 ENV_PATH = ROOT / ".env"
 ENV_EXAMPLE_PATH = ROOT / ".env.example"
 
-COLLECTION_NAME = "ircc_chunks"
+# embed_texts()'s default model: cache.py's semantic matching (off by default). The app's dense search uses the
+# model retrieve.py names (Qwen3), whose vectors pipeline/embed_gpu.py writes.
 EMBEDDING_MODEL = "BAAI/bge-base-en-v1.5"
-BM25_TOP_K = 50
-DENSE_TOP_K = 50
-RESULT_TOP_K = 6
 RRF_K = 60
 BM25_K1 = 1.5
 BM25_B = 0.75
@@ -40,11 +36,14 @@ EMBED_THREADS = 8
 ONNX_DEVICE_ENV = "ONNX_DEVICE"
 DEFAULT_ONNX_DEVICE = "cuda"
 ONNX_PROVIDERS = {"cuda": "CUDAExecutionProvider", "cpu": "CPUExecutionProvider"}
-SCROLL_PAGE_SIZE = 1000
-DELETE_BATCH_SIZE = 1000
-LOG_TOP_MATCHES = 3  # best Qdrant matches shown in the log
+LOG_TOP_MATCHES = 3  # best dense matches shown in the log (DEBUG)
 CHUNK_ID_PREFIX = "en-immigration-refugees-citizenship-"  # cut from chunk ids in the log
-TEXT_HASH_KEY = "text_sha256"
+# pgvector. An HNSW index search returns at most hnsw.ef_search rows (pgvector's default 40), so dense_search()
+# raises it to top_k for its transaction; pgvector allows at most 1000.
+HNSW_EF_SEARCH_DEFAULT = 40
+HNSW_EF_SEARCH_MAX = 1000
+HNSW_INDEX_SUFFIX = "_hnsw"
+VECTOR_TEXT_FORMAT = "{:.9g}"  # 9 significant digits: a float32 survives the trip through text exactly
 # Seconds to wait for Postgres before failing (Docker down would otherwise hang or fail with a bare libpq error).
 # psycopg applies it per address: "localhost" resolves to ::1 and 127.0.0.1, so a stopped Docker fails in ~2x this.
 POSTGRES_CONNECT_TIMEOUT = 5
@@ -69,6 +68,11 @@ POSTGRES_REJECTED_MESSAGE = (
 POSTGRES_FAILED_MESSAGE = (
     "cannot connect to Postgres at {host}:{port}: {cause}; check POSTGRES_HOST and POSTGRES_PORT in .env"
 )
+# Cloud hosting: a set DATABASE_URL (e.g. Neon) replaces the POSTGRES_* fields. Unset or empty: local Docker.
+# It comes from .env locally, or from the host's secrets (environment variables). Never logged.
+DATABASE_URL_KEY = "DATABASE_URL"
+DEFAULT_POSTGRES_PORT = 5432  # libpq's default, for a DATABASE_URL without a port (shown in errors only)
+POSTGRES_URL_FAILED_MESSAGE = "cannot connect to Postgres at {host}:{port}: {cause}; check DATABASE_URL"
 # Ties (857 chunks have identical text, so equal scores) are broken by chunk_id in BM25, dense and RRF
 # ordering, so every run returns the same order.
 
@@ -86,14 +90,12 @@ CHUNK_KEYS = (
     "text",
     "parent_text",
 )
-ENV_KEYS = (
+POSTGRES_ENV_KEYS = (  # needed only without DATABASE_URL
     "POSTGRES_USER",
     "POSTGRES_PASSWORD",
     "POSTGRES_DB",
     "POSTGRES_HOST",
     "POSTGRES_PORT",
-    "QDRANT_HOST",
-    "QDRANT_HTTP_PORT",
 )
 TOKEN_RE = re.compile(r"[a-z0-9]+")
 STOPWORDS = frozenset(
@@ -107,7 +109,7 @@ log = logging.getLogger("ingest")
 
 
 class ServiceUnavailable(RuntimeError):
-    """Postgres or Qdrant cannot be reached or refused the connection. The message names the cause and the fix."""
+    """Postgres cannot be reached or refused the connection. The message names the cause and the fix."""
 
 
 def load_env_file(path: Path) -> None:
@@ -128,12 +130,18 @@ def require_env(name: str) -> str:
     return value
 
 
+def optional_env(name: str) -> str:
+    return os.environ.get(name, "").strip()
+
+
 def load_config() -> dict:
+    """Connection settings: DATABASE_URL when set, else the local Docker fields (all required then)."""
     load_env_file(ENV_PATH)
     load_env_file(ENV_EXAMPLE_PATH)
-    config = {key: require_env(key) for key in ENV_KEYS}
-    config["POSTGRES_PORT"] = int(config["POSTGRES_PORT"])
-    config["QDRANT_HTTP_PORT"] = int(config["QDRANT_HTTP_PORT"])
+    config = {DATABASE_URL_KEY: optional_env(DATABASE_URL_KEY)}
+    if not config[DATABASE_URL_KEY]:
+        config.update({key: require_env(key) for key in POSTGRES_ENV_KEYS})
+        config["POSTGRES_PORT"] = int(config["POSTGRES_PORT"])
     return config
 
 
@@ -193,50 +201,6 @@ def iter_chunk_batches(path: Path, batch_size: int):
                 batch = []
     if batch:
         yield batch
-
-
-def ensure_collection(client: QdrantClient, size: int) -> bool:
-    """Keep the collection if its vector size matches; otherwise recreate it. True if created."""
-    if size <= 0:
-        raise RuntimeError("embedding vector is empty")
-    if client.collection_exists(COLLECTION_NAME):
-        vectors = client.get_collection(COLLECTION_NAME).config.params.vectors
-        if isinstance(vectors, VectorParams) and vectors.size == size:
-            return False
-        client.delete_collection(COLLECTION_NAME)
-    client.create_collection(
-        collection_name=COLLECTION_NAME,
-        vectors_config=VectorParams(size=size, distance=Distance.COSINE),
-    )
-    return True
-
-
-def qdrant_hashes(client: QdrantClient) -> dict[str, str]:
-    """chunk_id -> stored text hash for every point already in Qdrant."""
-    found: dict[str, str] = {}
-    offset = None
-    while True:
-        points, offset = client.scroll(
-            collection_name=COLLECTION_NAME,
-            limit=SCROLL_PAGE_SIZE,
-            offset=offset,
-            with_payload=["chunk_id", TEXT_HASH_KEY],
-            with_vectors=False,
-        )
-        for point in points:
-            payload = point.payload or {}
-            chunk_id = payload.get("chunk_id")
-            if not chunk_id:
-                raise RuntimeError(f"Qdrant point {point.id} has no chunk_id")
-            found[str(chunk_id)] = str(payload.get(TEXT_HASH_KEY) or "")
-        if offset is None:
-            return found
-
-
-def delete_qdrant_points(client: QdrantClient, chunk_ids: list[str]) -> None:
-    for start in range(0, len(chunk_ids), DELETE_BATCH_SIZE):
-        ids = [point_id(chunk_id) for chunk_id in chunk_ids[start : start + DELETE_BATCH_SIZE]]
-        client.delete(collection_name=COLLECTION_NAME, points_selector=PointIdsList(points=ids))
 
 
 def tokenize(text: str) -> list[str]:
@@ -355,13 +319,11 @@ def embed_texts(texts: list[str], model_name: str = EMBEDDING_MODEL) -> list[lis
     return vectors
 
 
-def point_id(chunk_id: str) -> str:
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, chunk_id))
-
-
 def postgres_connect(config: dict):
     """A Postgres connection, or ServiceUnavailable with the real cause (and the Docker hint only when nothing
     answered)."""
+    if config[DATABASE_URL_KEY]:
+        return postgres_connect_url(config[DATABASE_URL_KEY])
     host, port = config["POSTGRES_HOST"], config["POSTGRES_PORT"]
     try:
         return psycopg.connect(
@@ -375,6 +337,22 @@ def postgres_connect(config: dict):
         )
     except psycopg.OperationalError as exc:
         raise ServiceUnavailable(postgres_error_message(exc, host, port)) from exc
+
+
+def postgres_connect_url(url: str):
+    """A connection from DATABASE_URL (cloud). The error names host and port only, never the URL (it holds the
+    password)."""
+    try:
+        return psycopg.connect(url, row_factory=dict_row, connect_timeout=POSTGRES_CONNECT_TIMEOUT)
+    except psycopg.OperationalError as exc:
+        parts = psycopg.conninfo.conninfo_to_dict(url)
+        lines = [line.strip() for line in str(exc).splitlines() if line.strip()]
+        cause = (lines or [type(exc).__name__])[0]
+        raise ServiceUnavailable(
+            POSTGRES_URL_FAILED_MESSAGE.format(
+                host=parts.get("host", "?"), port=parts.get("port", DEFAULT_POSTGRES_PORT), cause=cause
+            )
+        ) from exc
 
 
 def postgres_error_message(exc: psycopg.OperationalError, host: str, port: int) -> str:
@@ -467,45 +445,110 @@ def store_postgres(conn, chunks: list[dict]) -> None:
     conn.commit()
 
 
-def store_qdrant(client: QdrantClient, chunks: list[dict], vectors: list[list[float]]) -> None:
-    if len(chunks) != len(vectors):
-        raise RuntimeError("chunk count and vector count differ")
-    if not vectors or not vectors[0]:
-        raise RuntimeError("embedding vector is empty")
-    points = [
-        PointStruct(
-            id=point_id(str(chunk["chunk_id"])),
-            vector=vector,
-            payload={
-                "chunk_id": str(chunk["chunk_id"]),
-                TEXT_HASH_KEY: text_hash(str(chunk["text"])),
-            },
+def _vector_table(table: str) -> sql.Identifier:
+    return sql.Identifier(table)
+
+
+def vector_literal(vector) -> str:
+    """A vector as pgvector text input: "[0.1,0.2,...]"."""
+    return "[" + ",".join(VECTOR_TEXT_FORMAT.format(float(value)) for value in vector) + "]"
+
+
+def ensure_vector_table(conn, table: str, size: int) -> None:
+    """The pgvector extension and the table (chunk_id -> text hash, embedding). Its rows go with their chunk:
+    ingest.py deleting a stale chunk deletes its vector. Raises if the table exists with another vector size."""
+    if size <= 0:
+        raise ValueError("vector size must be > 0")
+    with conn.cursor() as cur:
+        cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        cur.execute(
+            sql.SQL(
+                """
+                CREATE TABLE IF NOT EXISTS {table} (
+                    chunk_id TEXT PRIMARY KEY REFERENCES chunks (chunk_id) ON DELETE CASCADE,
+                    text_sha256 TEXT NOT NULL,
+                    embedding vector({size}) NOT NULL
+                )
+                """
+            ).format(table=_vector_table(table), size=sql.Literal(size))
         )
-        for chunk, vector in zip(chunks, vectors)
-    ]
-    for start in range(0, len(points), UPSERT_BATCH_SIZE):
-        client.upsert(collection_name=COLLECTION_NAME, points=points[start : start + UPSERT_BATCH_SIZE])
+        cur.execute(
+            "SELECT atttypmod AS size FROM pg_attribute WHERE attrelid = %s::regclass AND attname = 'embedding'",
+            (table,),
+        )
+        stored = int(cur.fetchone()["size"])
+    if stored != size:
+        raise RuntimeError(f"{table} holds vectors of size {stored}, expected {size}; drop the table first")
+    conn.commit()
 
 
-def dense_search(
-    client: QdrantClient, vector: list[float], top_k: int, collection: str = COLLECTION_NAME
-) -> list[str]:
-    found = client.query_points(
-        collection_name=collection,
-        query=vector,
-        limit=top_k,
-        with_payload=True,
-    )
-    scored: list[tuple[float, str]] = []
-    for point in found.points:
-        payload = point.payload or {}
-        chunk_id = payload.get("chunk_id")
-        if not chunk_id:
-            raise RuntimeError(f"Qdrant point {point.id} has no chunk_id")
-        scored.append((point.score, str(chunk_id)))
-    scored.sort(key=lambda item: (-item[0], item[1]))  # Qdrant orders equal scores arbitrarily; ties by chunk_id
-    for rank, (score, chunk_id) in enumerate(scored[:LOG_TOP_MATCHES], start=1):
-        log.debug("  qdrant #%d similarity=%.3f %s", rank, score, chunk_id.removeprefix(CHUNK_ID_PREFIX))
+def ensure_vector_index(conn, table: str) -> None:
+    """The HNSW cosine index for dense_search(). Built once, after the bulk load (faster than row by row)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            sql.SQL("CREATE INDEX IF NOT EXISTS {index} ON {table} USING hnsw (embedding vector_cosine_ops)").format(
+                index=sql.Identifier(table + HNSW_INDEX_SUFFIX), table=_vector_table(table)
+            )
+        )
+    conn.commit()
+
+
+def vector_table_exists(conn, table: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass(%s) IS NOT NULL AS found", (table,))
+        return bool(cur.fetchone()["found"])
+
+
+def vector_count(conn, table: str) -> int:
+    with conn.cursor() as cur:
+        cur.execute(sql.SQL("SELECT count(*) AS n FROM {}").format(_vector_table(table)))
+        return int(cur.fetchone()["n"])
+
+
+def stored_vector_hashes(conn, table: str) -> dict[str, str]:
+    """chunk_id -> text hash of the chunk text each stored vector was made from."""
+    with conn.cursor() as cur:
+        cur.execute(sql.SQL("SELECT chunk_id, text_sha256 FROM {}").format(_vector_table(table)))
+        return {row["chunk_id"]: row["text_sha256"] for row in cur.fetchall()}
+
+
+def store_vectors(conn, table: str, rows: list[tuple[str, str, list[float]]]) -> None:
+    """Upsert (chunk_id, text hash, vector) rows. Every chunk_id must already be in chunks."""
+    if not rows:
+        return
+    with conn.cursor() as cur:
+        cur.executemany(
+            sql.SQL(
+                """
+                INSERT INTO {} (chunk_id, text_sha256, embedding) VALUES (%s, %s, %s::vector)
+                ON CONFLICT (chunk_id) DO UPDATE SET
+                    text_sha256 = EXCLUDED.text_sha256,
+                    embedding = EXCLUDED.embedding
+                """
+            ).format(_vector_table(table)),
+            [(chunk_id, digest, vector_literal(vector)) for chunk_id, digest, vector in rows],
+        )
+    conn.commit()
+
+
+def dense_search(conn, vector: list[float], top_k: int, table: str) -> list[str]:
+    """chunk_ids of the top_k vectors closest to vector (cosine), best first; ties by chunk_id."""
+    if not 1 <= top_k <= HNSW_EF_SEARCH_MAX:
+        raise ValueError(f"top_k must be 1 to {HNSW_EF_SEARCH_MAX}, got {top_k}")
+    with conn.cursor() as cur:
+        # For this transaction only; without it the index search would stop at 40 rows.
+        cur.execute("SELECT set_config('hnsw.ef_search', %s, true)", (str(max(top_k, HNSW_EF_SEARCH_DEFAULT)),))
+        cur.execute(
+            sql.SQL(
+                "SELECT chunk_id, embedding <=> %(vector)s::vector AS distance FROM {} "
+                "ORDER BY embedding <=> %(vector)s::vector LIMIT %(top_k)s"
+            ).format(_vector_table(table)),
+            {"vector": vector_literal(vector), "top_k": top_k},
+        )
+        scored = [(float(row["distance"]), row["chunk_id"]) for row in cur.fetchall()]
+    scored.sort()  # equal distances come back in any order; ties by chunk_id
+    for rank, (distance, chunk_id) in enumerate(scored[:LOG_TOP_MATCHES], start=1):
+        log.debug("  dense #%d similarity=%.3f %s", rank, 1.0 - distance, chunk_id.removeprefix(CHUNK_ID_PREFIX))
     return [chunk_id for _, chunk_id in scored]
 
 
@@ -557,103 +600,30 @@ def fetch_page_titles(conn) -> dict[str, str]:
         return {row["url"]: row["title"] for row in cur.fetchall()}
 
 
-def print_results(rows: list[dict]) -> None:
-    print(f"results: {len(rows)}")
-    urls_ok = True
-    for index, row in enumerate(rows, start=1):
-        url = str(row.get("url") or "").strip()
-        if not url:
-            urls_ok = False
-        print(f"{index}. {url}")
-    has_six = len(rows) == RESULT_TOP_K and urls_ok
-    print(f"returned_6_with_urls: {'yes' if has_six else 'no'}")
-    if not has_six:
-        raise SystemExit(1)
-
-
-def qdrant_client(config: dict) -> QdrantClient:
-    return QdrantClient(host=config["QDRANT_HOST"], port=config["QDRANT_HTTP_PORT"])
-
-
 def ingest_mode() -> None:
+    """chunks.jsonl -> Postgres: upsert every chunk, delete stale ones (their vectors go with them). Vectors are
+    written by pipeline/embed_gpu.py, which re-embeds only new or changed chunks."""
     wanted = load_wanted_hashes(CHUNKS_PATH)
     total = len(wanted)
-    config = load_config()
-    client = qdrant_client(config)
-    probe = embed_texts(["."])
-    size = len(probe[0])
-    del probe
-    print(f"embedding model: {EMBEDDING_MODEL}")
-    print(f"embedding dims: {size}")
-    created = ensure_collection(client, size)
-    existing = {} if created else qdrant_hashes(client)
-    stale_points = [chunk_id for chunk_id in existing if chunk_id not in wanted]
-    delete_qdrant_points(client, stale_points)
-    done = {chunk_id for chunk_id, digest in existing.items() if wanted.get(chunk_id) == digest}
-    print(f"collection: {'created' if created else 'kept'}")
-    print(f"stale qdrant points deleted: {len(stale_points)}")
-    print(f"already embedded: {len(done)} / {total}")
-
     processed = 0
-    embedded = 0
-    with postgres_connect(config) as conn:
+    with postgres_connect(load_config()) as conn:
         ensure_table(conn)
         print(f"stale postgres rows deleted: {delete_stale_rows(conn, wanted)}")
         for batch in iter_chunk_batches(CHUNKS_PATH, UPSERT_BATCH_SIZE):
-            to_embed = [chunk for chunk in batch if chunk["chunk_id"] not in done]
-            # Upsert every row (cheap) so metadata changes always reach Postgres;
-            # only embedding is skipped. Postgres first, so every Qdrant point has its row.
             store_postgres(conn, batch)
-            if to_embed:
-                vectors = embed_texts([str(chunk["text"]) for chunk in to_embed])
-                if len(vectors[0]) != size:
-                    raise RuntimeError("embedding size does not match the collection")
-                store_qdrant(client, to_embed, vectors)
-                del vectors
             processed += len(batch)
-            embedded += len(to_embed)
-            if to_embed:
-                print(f"processed {processed} / {total} chunks (embedded this run: {embedded})")
-    print(f"chunks embedded this run: {embedded}")
-    print(f"chunks stored: {total}")
-
-
-def query_mode(query: str) -> None:
-    config = load_config()
-    query_vector = embed_texts([query])[0]
-    print(f"embedding model: {EMBEDDING_MODEL}")
-    print(f"embedding dims: {len(query_vector)}")
-    client = qdrant_client(config)
-    with postgres_connect(config) as conn:
-        rows = postgres_bm25_rows(conn)
-        if not rows:
-            raise ValueError("postgres has no chunks; run --ingest first")
-        bm25 = Bm25Index(rows)
-        fused = reciprocal_rank_fusion(
-            [
-                bm25.search(query, BM25_TOP_K),
-                dense_search(client, query_vector, DENSE_TOP_K),
-            ],
-            RESULT_TOP_K,
-        )
-        print_results(fetch_chunks(conn, fused))
+        stored = postgres_chunk_count(conn)
+    print(f"chunks stored: {processed} / {total} (rows in postgres: {stored})")
+    print(r"next: .venv-gpu\Scripts\python.exe pipeline\embed_gpu.py (embeds new or changed chunks)")
 
 
 def main() -> None:
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     log.setLevel(logging.INFO)  # shows the device each model runs on
-    parser = argparse.ArgumentParser(description="Store chunks or run hybrid retrieval")
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--ingest", action="store_true")
-    mode.add_argument("--query")
-    args = parser.parse_args()
-    if args.ingest:
-        ingest_mode()
-        return
-    query = args.query.strip()
-    if not query:
-        raise ValueError("--query is empty")
-    query_mode(query)
+    parser = argparse.ArgumentParser(description="Store data/chunks.jsonl in Postgres (retrieval: retrieve.py)")
+    parser.add_argument("--ingest", action="store_true", required=True, help="store the chunks")
+    parser.parse_args()
+    ingest_mode()
 
 
 if __name__ == "__main__":

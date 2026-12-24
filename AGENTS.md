@@ -27,8 +27,8 @@ Phase 1 data scripts live in `pipeline/` (run them from the project root, e.g. `
 - `pipeline/chunk.py` — chunking + metadata only
 - `pipeline/check_ingest.py`, `pipeline/count_raw.py` — checks
 - `pipeline/sitemap_check.py` — compare the IRCC sitemap with `data/raw/`; writes `data/missing_urls.txt` and `data/removed_urls.txt`
-- `ingest.py` — Postgres + Qdrant + hybrid retrieve only
-- `pipeline/embed_gpu.py` — embed chunks with Qwen3-Embedding-0.6B on the GPU into `ircc_chunks_qwen3` (the default collection since Dec 14)
+- `ingest.py` — Postgres (chunks + pgvector vectors) + hybrid retrieve helpers only
+- `pipeline/embed_gpu.py` — embed chunks with Qwen3-Embedding-0.6B on the GPU into the pgvector table `ircc_chunks_qwen3` (Dec 23; Qdrant before)
 - `data/raw/`, `data/clean/`, `data/chunks.jsonl`
 - `rerank.py` — cross-encoder reranking only
 - `retrieve.py` — hybrid retrieval (BM25 + dense → RRF → rerank) only

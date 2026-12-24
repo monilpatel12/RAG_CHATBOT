@@ -12,10 +12,9 @@ trafilatura==2.4.0
 PyMuPDF==2.1
 protego==0.7.0
 psycopg[binary]==3.3.9
-qdrant-client==1.20.0
 onnxruntime-gpu[cuda,cudnn]==1.26.0
 fastembed-gpu==0.9.1
-# Embeddings: BAAI/bge-base-en-v1.5 (collection ircc_chunks); experiment: Qwen/Qwen3-Embedding-0.6B (ircc_chunks_qwen3)
+# Embeddings: Qwen/Qwen3-Embedding-0.6B in the pgvector table ircc_chunks_qwen3; bge-base only for cache.py semantic matching
 tiktoken==0.14.0
 requests
 streamlit==1.62.0

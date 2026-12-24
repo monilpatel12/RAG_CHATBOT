@@ -13,14 +13,9 @@ import re
 import sys
 import threading
 import time
-from contextlib import contextmanager
-
-import httpx
-from qdrant_client.http.exceptions import ResponseHandlingException
 
 import rerank as reranker
 from ingest import (
-    DOCKER_HINT,
     Bm25Index,
     ServiceUnavailable,
     dense_search,
@@ -33,7 +28,8 @@ from ingest import (
     postgres_bm25_rows,
     postgres_chunk_count,
     postgres_connect,
-    qdrant_client,
+    vector_count,
+    vector_table_exists,
     reciprocal_rank_fusion,
     tokenize,
     tokenize_stemmed,
@@ -78,22 +74,16 @@ RERANK_CANDIDATES = 20  # eval Dec 8: R@6 0.466 vs 0.411 baseline; ~0.65 s reran
 FINAL_TOP_K = 6
 # At most this many chunks per URL in the final results.
 MAX_CHUNKS_PER_URL = 2  # Phase B2 (r_two_dedup), see CANDIDATE_CHUNKS_PER_PAGE
-# BGE v1.5 instruction for short query -> passage retrieval. Dense query only;
+# The embedding's query prefix (EMBEDDINGS query_prefix). Dense query only;
 # BM25, the reranker and the stored chunks never get it. FastEmbed 0.9.1 does not add it.
-QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
 USE_QUERY_INSTRUCTION = True  # eval Dec 8: R@6 0.466 vs 0.411 baseline; ~0.65 s rerank vs ~19 s
 # Dense embedding choices. query_prefix goes on the query only (if use_query_instruction);
-# documents were embedded without a prefix (ingest.py for bge-base, pipeline/embed_gpu.py for qwen3).
+# documents were embedded without a prefix (pipeline/embed_gpu.py). vector_table: the pgvector table in Postgres.
+# bge-base (BAAI/bge-base-en-v1.5) was dropped Dec 23 with the move from Qdrant to pgvector.
 EMBEDDINGS = {
-    "bge-base": {
-        "model": "BAAI/bge-base-en-v1.5",
-        "collection": "ircc_chunks",
-        "query_prefix": QUERY_INSTRUCTION,
-        "fix_command": r".venv-gpu\Scripts\python.exe ingest.py --ingest",
-    },
     "qwen3": {
         "model": "Qwen/Qwen3-Embedding-0.6B",
-        "collection": "ircc_chunks_qwen3",
+        "vector_table": "ircc_chunks_qwen3",
         "query_prefix": (
             "Instruct: Given a question about Canadian immigration, retrieve passages from IRCC web pages "
             "that answer the question\nQuery:"
@@ -103,10 +93,8 @@ EMBEDDINGS = {
 }
 EMBEDDING = "qwen3"  # judged eval Dec 14 (Step E, n=98): Answered@6 69 vs 65 for bge-base (same search + reranker)
 WARM_UP_TEXT = "warm up"
-# A stopped Qdrant: qdrant_client wraps the httpx error (ConnectError, a timeout) in ResponseHandlingException.
-# ingest.qdrant_client() sets no timeout, so httpx's default (5 s for connect and for read) applies.
-QDRANT_UNREACHABLE_MESSAGE = "cannot reach Qdrant at {host}:{port}: {cause}; " + DOCKER_HINT
-CLI_ERROR_PREFIX = "error: "  # retrieve.py: a stopped Postgres or Qdrant prints one line, no stack trace
+VECTOR_STORE = "pgvector"  # recorded in current_settings(), so eval runs show which store answered
+CLI_ERROR_PREFIX = "error: "  # retrieve.py: a stopped Postgres prints one line, no stack trace
 LOG_URL_SEGMENTS = 2  # "after-graduation/eligibility.html": the last segment alone is ambiguous in the log
 
 log = logging.getLogger("retrieve")  # step timings only, never the question
@@ -133,7 +121,6 @@ _settings = {
 _UNSET = object()  # configure(): candidate_chunks_per_page not given (None means "no cap")
 _started = False  # set once warm_up()/retrieve() has run; configure() is refused after that
 _config = None
-_qdrant = None
 _bm25_index = None
 _bm25_lock = threading.Lock()
 _closed_words = None  # url -> distinctive words of its closed program's name (CLOSED_PAGES); built once
@@ -224,7 +211,8 @@ def current_settings() -> dict:
     return {
         "EMBEDDING": _settings["embedding"],
         "EMBEDDING_MODEL": embedding["model"],
-        "COLLECTION": embedding["collection"],
+        "VECTOR_STORE": VECTOR_STORE,
+        "VECTOR_TABLE": embedding["vector_table"],
         "DEVICE": onnx_device(),
         "RERANK_MODEL": reranker.model_name() if _settings["use_reranker"] else NO_RERANKER,
         "RERANK_CANDIDATES": _settings["rerank_candidates"],
@@ -249,28 +237,6 @@ def _get_config() -> dict:
     if _config is None:
         _config = load_config()
     return _config
-
-
-def _get_qdrant():
-    global _qdrant
-    if _qdrant is None:
-        _qdrant = qdrant_client(_get_config())
-    return _qdrant
-
-
-@contextmanager
-def _qdrant_errors():
-    """Raise a Qdrant connection failure (container stopped, timeout) as ServiceUnavailable with the Docker hint."""
-    try:
-        yield
-    except ResponseHandlingException as error:
-        if not isinstance(error.source, httpx.TransportError):
-            raise
-        config = _get_config()
-        cause = f"{type(error.source).__name__}: {error.source}"
-        raise ServiceUnavailable(
-            QDRANT_UNREACHABLE_MESSAGE.format(host=config["QDRANT_HOST"], port=config["QDRANT_HTTP_PORT"], cause=cause)
-        ) from error
 
 
 def _get_bm25_index(conn) -> Bm25Index:
@@ -298,19 +264,17 @@ def _embed_query(text: str) -> list[float]:
     return embed_texts([text], model_name=_embedding()["model"])[0]
 
 
-def _check_collection(conn) -> None:
-    """The chosen collection must exist and hold one point per Postgres chunk."""
+def _check_vector_table(conn) -> None:
+    """The chosen vector table must exist and hold one vector per Postgres chunk."""
     embedding = _embedding()
-    collection = embedding["collection"]
-    client = _get_qdrant()
+    table = embedding["vector_table"]
     fix = f"run: {embedding['fix_command']}"
-    with _qdrant_errors():
-        if not client.collection_exists(collection):
-            raise RuntimeError(f"Qdrant collection {collection} does not exist; {fix}")
-        points = client.count(collection, exact=True).count
+    if not vector_table_exists(conn, table):
+        raise RuntimeError(f"vector table {table} does not exist; {fix}")
+    vectors = vector_count(conn, table)
     chunks = postgres_chunk_count(conn)
-    if points != chunks:
-        raise RuntimeError(f"Qdrant collection {collection} has {points} points but Postgres has {chunks} chunks; {fix}")
+    if vectors != chunks:
+        raise RuntimeError(f"vector table {table} has {vectors} vectors but Postgres has {chunks} chunks; {fix}")
 
 
 def _short_url(url: str) -> str:
@@ -452,11 +416,11 @@ def _score(query: str, chunks: list[dict]) -> list[dict]:
 
 
 def warm_up() -> None:
-    """Check the collection, then load the embedder, the reranker (if used) and the BM25 index."""
+    """Check the vector table, then load the embedder, the reranker (if used) and the BM25 index."""
     global _started
     _started = True
     with postgres_connect(_get_config()) as conn:
-        _check_collection(conn)
+        _check_vector_table(conn)
         _embed_query(WARM_UP_TEXT)
         _score(WARM_UP_TEXT, [{"text": WARM_UP_TEXT}])
         _get_bm25_index(conn)
@@ -485,12 +449,11 @@ def _search(query: str) -> tuple[list[dict], dict[str, float], int]:
         log.info("2 BM25    %d chunks in %.0f ms", len(bm25_ids), timings["bm25"] * 1000)
 
         step = time.perf_counter()
-        with _qdrant_errors():
-            dense_ids = dense_search(_get_qdrant(), vector, _settings["search_depth"], _embedding()["collection"])
+        dense_ids = dense_search(conn, vector, _settings["search_depth"], _embedding()["vector_table"])
         timings["dense"] = time.perf_counter() - step
         log.info(
-            "3 QDRANT  %d chunks from %s in %.0f ms",
-            len(dense_ids), _embedding()["collection"], timings["dense"] * 1000,
+            "3 DENSE   %d chunks from %s in %.0f ms",
+            len(dense_ids), _embedding()["vector_table"], timings["dense"] * 1000,
         )  # fmt: skip
 
         step = time.perf_counter()
@@ -529,7 +492,7 @@ def _log_results(results: list[dict]) -> None:
     for n, chunk in enumerate(results, start=1):
         score = "none" if chunk["rerank_score"] is None else f"{chunk['rerank_score']:.2f}"
         log.info(
-            "  [%d] rerank=%s bm25 rank=%s qdrant rank=%s | %s | %s",
+            "  [%d] rerank=%s bm25 rank=%s dense rank=%s | %s | %s",
             n, score, chunk["bm25_rank"], chunk["dense_rank"], chunk["section"], _short_url(chunk["url"]),
         )  # fmt: skip
 
@@ -616,7 +579,7 @@ def main() -> None:
         warm_up()
     except ServiceUnavailable as error:
         raise SystemExit(CLI_ERROR_PREFIX + str(error)) from None
-    print(f"warm-up (collection check + embedder + BM25 + reranker if used): {(time.perf_counter() - started) * 1000:.0f} ms")
+    print(f"warm-up (vector table check + embedder + BM25 + reranker if used): {(time.perf_counter() - started) * 1000:.0f} ms")
     print(f"BM25 index build: {bm25_build_seconds * 1000:.0f} ms")
     print(f"settings: {current_settings()}")
 

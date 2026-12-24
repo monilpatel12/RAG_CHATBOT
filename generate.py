@@ -102,7 +102,7 @@ CLI_FAILURE_HEADLINES = (
     (NoModelConfigured, "no AI service is configured"),
     (AllModelsFailed, "the AI service is busy or unavailable, try again in a minute"),
 )
-# generate.py --self-check: scripted fake streams (no network, Postgres, Qdrant or GPU)
+# generate.py --self-check: scripted fake streams (no network, Postgres or GPU)
 SELF_CHECK_PROVIDER = "google"  # not nvidia: no request pacing sleep
 SELF_CHECK_KEY = "self-check-not-a-key"
 SELF_CHECK_QUESTION = "How do I renew my study permit?"
@@ -592,6 +592,8 @@ def _checked_result(query: str, chunks: list[dict], result: dict, llm_ms: float)
                 "title": chunks[n - 1]["title"],
                 "section": chunks[n - 1]["section"],
                 "last_modified": date_text(chunks[n - 1]["last_modified"]),
+                # The reranker's score for this chunk (app.py shows it as a match label); None without a reranker.
+                "rerank_score": chunks[n - 1].get("rerank_score"),
             }
             for n in checked["valid"]
         ],
@@ -680,7 +682,7 @@ def _answer_stream_events(query: str, history: list[dict] | None, chunks: list[d
 
 
 # ---------- --self-check: scripted fake streams through the real llm.py and generate.py code ----------
-# No network, Postgres, Qdrant or GPU: chunks are given, the cache and the scope check (an LLM call) are off,
+# No network, Postgres or GPU: chunks are given, the cache and the scope check (an LLM call) are off,
 # .env is never read, and a fake client replaces the provider's.
 
 

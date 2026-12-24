@@ -310,6 +310,25 @@ Corpus v3 and the B3 defaults are in place. Suggested order (one GPU job at a ti
 - **Rule, heading path:** keep unless t4_heading has 3 or more fewer correct (net) than t3_v3; flips are listed per question.
 - The test set has few questions on closed programs or over 200 characters, so a "no change" result on fixes 2 and 3 is expected and does not count against them; the owner's test question is the case they were built for.
 
+## Hosting prep: pgvector and citation match label (Dec 23, owner approved; checked Dec 23)
+
+**Why:** the owner wants to host the app for free (Hugging Face Spaces) with no card on any service. One Postgres (Neon free tier) now holds chunks, cache and vectors; Qdrant is gone from the app.
+
+**Built (code):**
+1. pgvector. `ingest.py`: the table `ircc_chunks_qwen3` (`chunk_id` linked to `chunks` with `ON DELETE CASCADE`, `text_sha256`, `embedding vector(1024)`, HNSW cosine index) and `dense_search(conn, ...)`, which sets `hnsw.ef_search` to the search depth for its transaction. `ingest.py --ingest` stores chunks only. `pipeline/embed_gpu.py` writes the table. `retrieve.py` checks the table (one vector per chunk) and records `VECTOR_STORE = "pgvector"` in its settings. `docker-compose.yml`: `pgvector/pgvector:pg16` (same Postgres 16 and volume).
+2. bge-base dropped (owner): no `ircc_chunks` collection, no `--embedding bge-base`, no `ingest.py --query`. bge-base stays `embed_texts()`'s default for `cache.py` semantic matching (off).
+3. `DATABASE_URL` (optional) replaces the `POSTGRES_*` values, for Neon.
+4. One-time copy `pipeline/qdrant_to_pgvector.py`: the Qdrant vectors as they are, no re-embedding. After the check below it was deleted, with the qdrant service, the `QDRANT_*` lines and qdrant-client.
+5. Match label on each source (owner chose a label over a number). `generate.py` puts `rerank_score` in each citation; `app.py` shows "strong match" (≥ 5), "moderate match" (0 to 5) or "weak match" (< 0), with a one-line note that it is not a check of the answer. Cut-offs from 1,283 judged passages of 98 HelpCentre questions (`judgments.jsonl` joined with `results_v3_*_bge*.json` scored candidates, bge-reranker-base): graded 1 or 2 in 84% / 55% / 35%. In results_v3_qwen3_bge, the 600 top-6 chunks split 27% strong / 59% moderate / 14% weak. Older chats and cached answers have no score and show no label.
+
+**Owner steps (long or downloads):** `docker compose pull postgres`, `docker compose up -d`, `pipeline\qdrant_to_pgvector.py`, `pipeline\check_ingest.py`, `retrieve.py "how do I extend my work permit"`, then `run_testset.py --tag r4_pgvector --retrieval-only --fresh --compare r4_cap_page` (r4_cap_page: today's defaults on Qdrant, corpus v4; HNSW search is approximate, so small differences are possible).
+
+**Results (owner ran, Dec 23):**
+- Copy: 18,361 / 18,361 vectors, 0 skipped, 0 with changed text; `embed_gpu.py` left 0; `check_ingest.py`: chunks = vectors = `chunks.jsonl` = 18,361.
+- `retrieve.py "how do I extend my work permit"`: the same 6 pages in the same order as on Qdrant, same rerank scores (to 3 decimals) and BM25 / dense / RRF ranks; dense 55 ms (Qdrant 90 ms). That run used `ONNX_DEVICE=cpu` (rerank 3,988 ms vs 373 ms on cuda), a preview of the CPU-only Space.
+- `report_r4_pgvector` vs `report_r4_cap_page` (115 questions, retrieval only): found@6 0.522 = 0.522, precision@6 0.339 = 0.339, url@6 0.674 = 0.674, fact recall@6 0.668 -> 0.664. 110 of 115 questions retrieve the same 6 chunks; 5 (hc-1186, hc-1446, hc-1477, m-016, m-027) differ by one chunk; only hc-1446 changed a score (fact recall 0.5 -> 0). Retrieval median 0.42 -> 0.48 s, p95 0.45 -> 0.51 s.
+- Kept pgvector. Next: copy the database to Neon (`pg_dump` / `pg_restore`), then the Space.
+
 ---
 
 ## Backlog

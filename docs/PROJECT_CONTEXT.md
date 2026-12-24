@@ -49,13 +49,13 @@ All scripts are in `pipeline/` (run from the project root), except `ingest.py`, 
 | Re-structure | `parse.py` | Verifies the sha256, then turns HTML (Trafilatura, BeautifulSoup fallback), PDF (PyMuPDF) and HelpCentre answer pages (`doc_type: helpcentre_qa`, title = the question) into Markdown. Keeps tables and HTML headings; a `<details><summary>` box becomes a heading one level below the last heading outside a box (Dec 22, corpus v4); PDF headings are not detected. Extracts title, program and date modified; a PDF with no title metadata takes its first page-1 line, else its file name. |
 | Chunk | `chunk.py` | Parent-child chunks split on H2/H3 (child 300-450 tokens, parent 1,200-1,500). Tables split by row with the header repeated. Drops out-of-scope URLs (`/corporate/`, news, Canadian passports) and URLs listed in `data/removed_urls.txt` (pages that were in an earlier stored sitemap and are gone from the current one; saved pages never in the sitemap, such as noindex pages from the crawl, are kept). Skips held-out HelpCentre answers again, by qnum and by question text equal to an eval question. |
 | Metadata | `chunk.py` | Rule-based, no LLM: section, category, stage, program, doc_type, last_modified. Title and heading path ("parent > section" when they differ; Dec 22, corpus v4) are prefixed to the embedded text. |
-| Store | `ingest.py --ingest` | Loads chunks into Postgres (and the older bge-base collection `ircc_chunks`). Resumable: only new or changed chunks are embedded, stale ones are deleted. |
-| Embed | `embed_gpu.py` | Qwen3-Embedding-0.6B (1024-d) on the GPU into `ircc_chunks_qwen3`, the default collection. Also resumable by text hash. |
+| Store | `ingest.py --ingest` | Loads chunks into Postgres; stale ones are deleted (their vectors with them). No embedding since Dec 23. |
+| Embed | `embed_gpu.py` | Qwen3-Embedding-0.6B (1024-d) on the GPU into the pgvector table `ircc_chunks_qwen3`. Resumable: only new or changed chunks (by text hash) are embedded. |
 
 ### Database layer
 
 - **PostgreSQL** is the source of truth: chunk text, parent text, metadata, and the `query_cache` table.
-- **Qdrant** holds vectors only. Its payload is `chunk_id` and the text hash; the text is always read from Postgres.
+- **pgvector** (Dec 23; Qdrant before): the table `ircc_chunks_qwen3` in the same Postgres holds `chunk_id` (linked to `chunks`, deleted with it), the text hash and the 1024-d vector, with an HNSW cosine index. Dense search raises `hnsw.ef_search` to the search depth (200), since pgvector's default 40 would cap the results at 40.
 - The **BM25 index** is built in memory from Postgres once per process, so restart the app after a re-ingest.
 
 ### Online path: answering a question
@@ -67,7 +67,7 @@ All scripts are in `pipeline/` (run from the project root), except `ingest.py`, 
 5. `generate.py` `search_queries()` (Dec 22): a question of 200+ characters or with 2+ "?" is split by one call to the scope-check model into 2–3 searches; the question is searched first, then each part, and `retrieve.retrieve_many()` merges the lists round-robin (fails open to the question alone). `retrieve.py`, per search: stemmed BM25 top 200 and Qwen3 dense top 200, fused with RRF; pages titled "Closed: …" are left out unless the question names the program (Dec 22); up to 2 chunks per page (`CANDIDATE_CAP_SCOPE = "page"`; per section was tried on Dec 22 and not kept); near-duplicate collapse (a candidate whose text has Jaccard ≥ 0.75 with one already kept is skipped); the top 20 candidates go to `rerank.py` (BAAI/bge-reranker-base on the GPU); then up to 2 chunks per URL, 6 in total. These defaults were set in Phase B3 from the B2 retrieval variants (see "Retrieval variants (Dec 22, 2026; Phase B2 ...)" below); each is a `retrieve.configure()` switch.
 6. `generate.py` builds the prompt: the question in `<question>` tags, and each chunk numbered inside `<documents>` with its URL, title, section and last-updated date.
 7. `llm.py` streams it down the failover chain (`stream_complete()`; Phase C). Reasoning is never streamed. The chain fails over silently only before the first text; after it, a failure sends a `StreamReset` (the UI clears the text) and the next model starts again. When an answer is complete it is checked: empty, cut-off or unsourced answers (citation check) are rejected the same way and the next model is tried; if none passes, the user gets the fixed message.
-8. `generate.py` checks the complete answer for a prompt leak, then stores it in the cache if it is clean. `app.py` shows the text as it streams; the checked result replaces it, and only then are the sources (title, section, last-updated date), the rewritten question and the personal-info kinds removed shown, with time to first text and total time.
+8. `generate.py` checks the complete answer for a prompt leak, then stores it in the cache if it is clean. `app.py` shows the text as it streams; the checked result replaces it, and only then are the sources (title, section, last-updated date, and since Dec 23 a strong / moderate / weak match label from the reranker score: ≥ 5 strong, 0 to 5 moderate, < 0 weak; cut-offs from the judged passages, see `app.py` `MATCH_LABELS`), the rewritten question and the personal-info kinds removed shown, with time to first text and total time.
 
 ### Guardrails
 
@@ -105,11 +105,11 @@ Two harnesses, both calling the production code with the cache off.
 ### Reliability and operations
 
 - **Failover:** 1 NVIDIA model, then 3 Gemini models (minimax removed Dec 21, Phase A), all through the `openai` SDK. One retry on timeouts, 5xx and connection errors; a cooldown on rate limits (60 s), retired models (6 h) and bad keys (24 h). If every model fails or is cooling down, the UI shows a "busy" message.
-- **Failure messages (Phase E1):** a stopped Postgres or Qdrant, a missing API key, and every model failing each give one clear line in the CLI (exit 1) and a plain message in the app, never a hang or a stack trace (`ServiceUnavailable` in `ingest.py`, `NoModelConfigured` and `AllModelsFailed` in `llm.py`).
+- **Failure messages (Phase E1):** a stopped Postgres (Qdrant too, before Dec 23), a missing API key, and every model failing each give one clear line in the CLI (exit 1) and a plain message in the app, never a hang or a stack trace (`ServiceUnavailable` in `ingest.py`, `NoModelConfigured` and `AllModelsFailed` in `llm.py`).
 - **Rate limiting:** NVIDIA calls are spaced to stay under the free-tier limit; the app limits questions per session and per process.
 - **Versioning:** `CORPUS_VERSION` is part of the cache lookup and is saved with eval results, so a version bump makes old cached answers unreachable.
 - **Observability:** `llm.py` logs provider, model, status, latency and token counts per call (and time to first text for streamed calls). `retrieve.py` records time per stage, and `answer()` returns timings for the scope check, rewrite, retrieval and LLM. The UI shows time to first text, total time, model and cache status under each answer.
-- **Deployment:** Postgres and Qdrant run in Docker Compose with persistent volumes. The app is one Streamlit process on one GPU machine; LLM cooldowns, rate limits and the BM25 index live in its memory and are not shared between processes.
+- **Deployment:** Postgres (image `pgvector/pgvector:pg16`) runs in Docker Compose with a persistent volume; for hosting, `DATABASE_URL` (e.g. Neon) replaces the local `POSTGRES_*` values. The app is one Streamlit process on one GPU machine; LLM cooldowns, rate limits and the BM25 index live in its memory and are not shared between processes.
 
 **Built since Dec 15 and now in the diagram:** answer streaming (Phase C), sitemap refresh (Phase D2), HelpCentre answers as a source with eval hold-out (Phase D4), clear failure messages (Phase E1) and the stress test (Phase E2).
 
@@ -118,8 +118,8 @@ Two harnesses, both calling the production code with the cache off.
 ## Tech stack
 
 - Crawl: Scrapy (BFS from 7 seeds), BeautifulSoup (links + fallback), Trafilatura (main HTML extract), PyMuPDF (PDFs).
-- Storage: PostgreSQL (docs/chunk metadata, source of truth), Qdrant (vectors only).
-- Embeddings: default since Dec 14 is `Qwen/Qwen3-Embedding-0.6B` on the GPU (`pipeline/embed_gpu.py`, Qdrant collection `ircc_chunks_qwen3`, `retrieve.EMBEDDING = "qwen3"`); `bge-base` stays selectable with `--embedding bge-base`. Original rule (Dec 4), for bge-base: FastEmbed only, model `BAAI/bge-base-en-v1.5`, 768 dims, local, $0. Do NOT use BAAI/bge-m3 with FastEmbed TextEmbedding — Python FastEmbed 0.9.1 does not list it as a dense model (it rejects it with "Model BAAI/bge-m3 is not supported in TextEmbedding"). Do not use FastEmbed default (bge-small, 384d), do not use OpenAI embeddings. Pin this model in ingest.py and requirements.txt. (BGE-M3 is not needed: the project is English only.) bge-base truncates input at 512 of its own WordPiece tokens.
+- Storage: PostgreSQL (docs/chunk metadata, source of truth) with pgvector for the vectors (Dec 23; Qdrant before).
+- Embeddings: default since Dec 14 is `Qwen/Qwen3-Embedding-0.6B` on the GPU (`pipeline/embed_gpu.py`, pgvector table `ircc_chunks_qwen3`, `retrieve.EMBEDDING = "qwen3"`). The bge-base collection was dropped Dec 23 with the move to pgvector; bge-base is still `embed_texts()`'s default, for `cache.py` semantic matching (off). Original rule (Dec 4), for bge-base: FastEmbed only, model `BAAI/bge-base-en-v1.5`, 768 dims, local, $0. Do NOT use BAAI/bge-m3 with FastEmbed TextEmbedding — Python FastEmbed 0.9.1 does not list it as a dense model (it rejects it with "Model BAAI/bge-m3 is not supported in TextEmbedding"). Do not use FastEmbed default (bge-small, 384d), do not use OpenAI embeddings. Pin this model in ingest.py and requirements.txt. (BGE-M3 is not needed: the project is English only.) bge-base truncates input at 512 of its own WordPiece tokens.
 - Reranker (Phase 2): FastEmbed TextCrossEncoder (fastembed-gpu, ONNX Runtime on the GPU; `ONNX_DEVICE=cpu` falls back to the CPU), local only, no API. Default since Dec 14, 2026: `BAAI/bge-reranker-base` (`RERANK_MODEL` in `rerank.py`), 20 candidates (`RERANK_CANDIDATES` in `retrieve.py`), up to 2 chunks per URL in the top 6 (Phase B3, Dec 22). Reason: judged eval Dec 14 (Step E, n=98), Answered@6 69 with it vs 60 without a reranker and 64 for bge-reranker-v2-m3 (see "Retrieval"). Other models stay available through `--rerank-model` (`none` keeps the RRF order). History: from Dec 8 to Dec 14 the default was `Xenova/ms-marco-MiniLM-L-6-v2` on the CPU (R@6 0.466 vs 0.411 baseline, ~0.65 s rerank vs ~19 s). FastEmbed chosen over sentence-transformers: already installed, torch here is CPU-only.
 - Generation (Phase 2): hosted LLMs through OpenAI-compatible APIs, `openai` SDK (sync OpenAI client, openai==3.62.2), failover chain in llm.py. Providers: NVIDIA and Google Gemini only (free tier). Chain: nvidia/nemotron-3.5-super-vl-120b-a12b → gemini-4-hydrogen → gemini-3.8-flash → gemini-3.5-flash-lite. No Ollama, DeepSeek, OpenRouter or paid models. moonshotai/kimi-k3.1-pro was removed from the chain and the eval on Dec 21, 2026 (user): it did not respond in any test. minimaxai/minimax-m3.1-flash was removed from the chain and from `run_eval.py` DEFAULT_EVAL_CHAIN on Dec 21, 2026 (Phase A, Backlog rule): `llm.py --ping` timed out at 60 s again while nemotron answered in 1.5 s. The answer judge is qwen/qwen4-35b-a3b on NVIDIA (judge only, not in the chain). Keys in .env: NVIDIA_API_KEY, GEMINI_API_KEY. Gemini free tier may use the content sent for training, so the UI warns users not to type personal details.
 - UI (Phase 2): Streamlit.
@@ -138,7 +138,7 @@ Two harnesses, both calling the production code with the cache off.
 - PDFs: `scraper.py` does not follow PDF links. `fetch_pdfs.py` collects them from the already-saved raw HTML instead (no re-crawl): `www.canada.ca` links under `/content/dam/ircc/` in an `/english/` folder, from non-corporate pages, respecting robots.txt, 1 sec delay; saves raw .pdf + .json. Use `--dry-run` to count first. A PDF with no title metadata takes the first line on page 1 with at least 3 letters (cut to 150 chars), else its URL file name (Phase D1, Dec 22); `parse.py` logs both counts.
 - Ingest / query are separate: `ingest.py --ingest` stores only, `ingest.py --query "..."` retrieves only and must NOT re-embed or re-store all chunks.
 - Ingest memory: FastEmbed's default batch of 256 used nearly all of a 16 GB laptop's RAM. `ingest.py` sets `EMBED_BATCH_SIZE = 32` and `EMBED_THREADS = 8`; lower the threads to keep the machine responsive. Process in batches, print progress after each batch (`ingested <n> / <total> chunks`), do not load all chunks / embed all at once, do not build all Qdrant points in one list.
-- Ingest is resumable: the Qdrant collection is kept if its vector size matches (recreated otherwise). Each point stores `text_sha256`; chunks whose id and text hash are already in Qdrant are skipped, so a crash, sleep or Ctrl+C loses at most one batch. Qdrant points and Postgres rows not in the current chunks.jsonl are deleted. Every Postgres row is upserted on each run (so metadata fixes always land); only embedding is skipped. Postgres is written before Qdrant.
+- (Before Dec 23, Qdrant; now `ingest.py` stores chunks only and `embed_gpu.py` resumes the same way by text hash.) Ingest is resumable: the Qdrant collection is kept if its vector size matches (recreated otherwise). Each point stores `text_sha256`; chunks whose id and text hash are already in Qdrant are skipped, so a crash, sleep or Ctrl+C loses at most one batch. Qdrant points and Postgres rows not in the current chunks.jsonl are deleted. Every Postgres row is upserted on each run (so metadata fixes always land); only embedding is skipped. Postgres is written before Qdrant.
 - `--query` builds BM25 from Postgres (not chunks.jsonl), so it always matches what was ingested.
 - Pipeline order: `fetch_pdfs.py` → `parse.py` → `chunk.py` → `ingest.py --ingest`.
 - `requests` is used by `fetch_missing.py`, `fetch_pdfs.py`, `check_ingest.py` — fixed (Dec 5, 2026): now in requirements.txt.
@@ -242,9 +242,9 @@ Two harnesses, both calling the production code with the cache off.
   - PyMuPDF 2.1 depends on the CPU `onnxruntime`, which overwrites the GPU build (same `onnxruntime` folder). After any install: `pip uninstall -y onnxruntime`, then `pip install --force-reinstall --no-deps onnxruntime-gpu==1.26.0`. Check: `onnxruntime.get_available_providers()` lists CUDAExecutionProvider. `pip check` then reports "pymupdf requires onnxruntime": expected.
   - Checked: Qwen3-Embedding-0.6B vectors on GPU = CPU (cosine 1.0); a query takes 30 ms on GPU, 138 ms on CPU; ingest speed about 28 chunks/s on the GPU (short chunks).
 - Postgres: use Docker Postgres only. Host port is 5433 mapped to container 5432 (`5433:5432` in docker-compose.yml, `POSTGRES_PORT=5433` in .env), because local PostgreSQL 17 already uses 5432 and has no `ircc` role. Code must read the port from .env, never hardcode it.
-- Qdrant: localhost:6333 (HTTP) / 6334 (gRPC). Collection `ircc_chunks`, COSINE, 768 dims. Experiment collection `ircc_chunks_qwen3` (Qwen3-Embedding-0.6B, 1024 dims, written by `embed_gpu.py`) until eval decides.
-- `.env` (do not commit, file must be named `.env`, not `.env.example`): POSTGRES_USER=ircc, POSTGRES_PASSWORD=changeme, POSTGRES_DB=ircc, POSTGRES_HOST=localhost, POSTGRES_PORT=5433, QDRANT_HOST=localhost, QDRANT_HTTP_PORT=6333, QDRANT_GRPC_PORT=6334.
-- Docker must be up before ingest: `docker compose up -d`, check `docker ps` for postgres + qdrant. Ingest froze once because Docker/Qdrant were down and embedding ran all-at-once — both causes must be checked.
+- Vectors (Dec 23): pgvector table `ircc_chunks_qwen3` in Postgres (Qwen3-Embedding-0.6B, 1024 dims, cosine, HNSW, written by `embed_gpu.py`). Copied from the local Qdrant collection of the same name on Dec 23 (18,361 / 18,361, none re-embedded); Qdrant, its container, the copy script and qdrant-client were then removed.
+- `.env` (do not commit, file must be named `.env`, not `.env.example`): POSTGRES_USER=ircc, POSTGRES_PASSWORD=changeme, POSTGRES_DB=ircc, POSTGRES_HOST=localhost, POSTGRES_PORT=5433. Optional `DATABASE_URL` (cloud Postgres) replaces the `POSTGRES_*` values.
+- Docker must be up before ingest: `docker compose up -d`, check `docker ps` for postgres. Ingest froze once (before Dec 23) because Docker/Qdrant were down and embedding ran all-at-once — both causes must be checked.
 
 ## Robots.txt — must obey
 
@@ -401,7 +401,7 @@ Reranker, LLM generation, FastAPI/Streamlit UI, RAGAS / LLM-as-judge, multi-agen
 - Do not delete `data/raw/`. Do not re-run the full crawl. Do not change files not named in the prompt.
 - Give detailed prompts with clear what + how. Do not invent resume numbers, eval numbers, or model specs.
 - Run long crawls / parses / ingests in a plain terminal, not through the agent. Paste back only final counts. Long output burns agent tokens.
-- Check Docker is up before ingest. `check_ingest.py` shows the Qdrant/Postgres counts. Ingest is resumable: a re-run skips chunks that are already embedded, so you never have to start from 0.
+- Check Docker is up before ingest. `check_ingest.py` shows the Postgres chunk and pgvector counts. Ingest is resumable: a re-run skips chunks that are already embedded, so you never have to start from 0.
 - When a technical pin is wrong, correct it the same turn and update this file.
 
 ## Architecture diagram
@@ -426,7 +426,7 @@ flowchart TB
 
     subgraph DB["DATABASE LAYER (Docker Compose)"]
         PG[("PostgreSQL<br/>chunks, metadata, query_cache")]
-        QD[("Qdrant<br/>vectors only")]
+        QD[("pgvector in PostgreSQL<br/>ircc_chunks_qwen3 vectors")]
     end
 
     subgraph ONLINE["QUERY PIPELINE (online)"]
@@ -543,7 +543,7 @@ Demo first: a working app makes the code walk easier to follow.
 
 **7. `ingest.py` — storage.**
 
-- Postgres is the source of truth (text, metadata, cache); Qdrant holds vectors only.
+- Postgres is the source of truth (text, metadata, cache, and since Dec 23 the vectors, in pgvector).
 - `text_hash()` (166) and `load_wanted_hashes()` (170): incremental ingest; only new or changed chunks are embedded, stale ones are deleted.
 - `Bm25Index` (251) with stemming (`tokenize_stemmed`, 246); `RRF_K = 60` (30).
 - `onnx_device()` (299): GPU through ONNX Runtime CUDA, CPU fallback with `ONNX_DEVICE=cpu`.

@@ -16,6 +16,7 @@ data/clean/*
 # Secrets: any env file except the template
 .env.*
 !.env.example
+.streamlit/secrets.toml
 
 # Over GitHub's 100 MB limit; regenerate with chunk.py
 data/chunks.jsonl

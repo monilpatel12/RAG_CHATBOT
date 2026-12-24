@@ -21,7 +21,7 @@ from llm import AllModelsFailed, NoModelConfigured, StreamReset
 
 # Step logs in the terminal: model, timings, counts and guardrail names. Never the question or the answer.
 # [abc123] is the question's trace id: every line one question causes carries it, also when sessions overlap.
-# APP_LOG_LEVEL=DEBUG adds the detail lines (Qdrant's top matches per search).
+# APP_LOG_LEVEL=DEBUG adds the detail lines (the top dense matches per search).
 LOGGERS = ("generate", "retrieve", "guardrails", "cache", "ingest", "llm")
 LOG_LEVEL_ENV = "APP_LOG_LEVEL"
 LOG_LEVELS = ("INFO", "DEBUG")
@@ -51,7 +51,7 @@ STARTUP_FAILED_MESSAGE = "The search database is not available, so the app canno
 # Failures shown as a message plus the error's own text (it names the cause and the fix), never a stack trace.
 # Any other error is a bug and is raised.
 FAILURE_MESSAGES = (
-    (ServiceUnavailable, SEARCH_DOWN_MESSAGE),  # Postgres or Qdrant stopped or refusing
+    (ServiceUnavailable, SEARCH_DOWN_MESSAGE),  # Postgres stopped or refusing
     (NoModelConfigured, NO_LLM_MESSAGE),  # no API key at all
     (AllModelsFailed, BUSY_MESSAGE),  # every model failed or is cooling down
 )
@@ -83,6 +83,16 @@ TITLE_CHARS = 40
 ROLES = ("user", "assistant")
 ASSISTANT_KEYS = ("citations", "refused", "standalone_query", "caption")
 CITATION_KEYS = ("n", "url", "title", "section", "last_modified")
+SCORE_KEY = "rerank_score"  # optional in a citation: chats and cached answers from before Dec 23 have none
+# Match label of a source, from its bge-reranker-base score (rerank.py RERANK_MODEL; re-derive if it changes).
+# Cut-offs from 1,283 passages of 98 HelpCentre questions graded by the LLM judge against the official answer
+# (quality/eval/judgments.jsonl x results_v3_*_bge*.json scored_candidates, Dec 23): share graded 1 or 2 was
+# 84% at >= 5 (n=196), 55% from 0 to 5 (n=724), 35% below 0 (n=363).
+MATCH_LABELS = ((5.0, "strong match"), (0.0, "moderate match"))  # (lowest score, label), best first
+WEAK_MATCH_LABEL = "weak match"
+MATCH_NOTE = (
+    "Match: how closely each source fits the question, from the search ranking. It is not a check of the answer."
+)
 CHAT_KEYS = ("id", "title", "created_at", "messages")
 
 # st.session_state keys
@@ -156,7 +166,12 @@ def valid_message(message) -> bool:
         all(key in message for key in ASSISTANT_KEYS)
         and isinstance(citations, list)
         and all(isinstance(c, dict) and all(key in c for key in CITATION_KEYS) for c in citations)
+        and all(valid_score(c.get(SCORE_KEY)) for c in citations)
     )
+
+
+def valid_score(score) -> bool:
+    return score is None or (isinstance(score, (int, float)) and not isinstance(score, bool))
 
 
 def valid_chat(chat) -> bool:
@@ -271,11 +286,20 @@ def link_text(text: str) -> str:
     return escape_dollars(text)
 
 
+def match_label(score: float | None) -> str | None:
+    """The match label for a reranker score; None when there is no score (no reranker, older chats)."""
+    if score is None:
+        return None
+    return next((label for lowest, label in MATCH_LABELS if score >= lowest), WEAK_MATCH_LABEL)
+
+
 def source_line(citation: dict) -> str:
     label = citation["title"]
     if citation["section"]:
         label = f"{label} — {citation['section']}"
-    return f"\\[{citation['n']}\\] [{link_text(label)}]({citation['url']}) (updated {citation['last_modified']})"
+    line = f"\\[{citation['n']}\\] [{link_text(label)}]({citation['url']}) (updated {citation['last_modified']})"
+    match = match_label(citation.get(SCORE_KEY))
+    return f"{line} · {match}" if match else line
 
 
 def status_caption(result: dict) -> str:
@@ -301,7 +325,9 @@ def assistant_message(result: dict) -> dict:
     return {
         "role": "assistant",
         "content": result["answer"],
-        "citations": [{key: c[key] for key in CITATION_KEYS} for c in result["citations"]],
+        "citations": [
+            {**{key: c[key] for key in CITATION_KEYS}, SCORE_KEY: c.get(SCORE_KEY)} for c in result["citations"]
+        ],
         "refused": result["refused"] or fixed_message,  # shown as a notice, like a refusal
         "standalone_query": result["standalone_query"],
         "caption": status_caption(result),
@@ -318,6 +344,8 @@ def show_assistant(message: dict, question: str | None) -> None:
         if message["citations"]:
             st.subheader("Sources")
             st.markdown("\n".join(f"- {source_line(c)}" for c in message["citations"]))
+            if any(c.get(SCORE_KEY) is not None for c in message["citations"]):
+                st.caption(MATCH_NOTE)
     st.caption(message["caption"])
 
 
