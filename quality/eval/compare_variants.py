@@ -15,7 +15,7 @@ sys.path.insert(0, str(EVAL_DIR))
 
 from fetch_helpcentre_questions import canonicalize  # noqa: E402
 
-BASELINE_PATH = EVAL_DIR / "results_v1_baseline.json"
+BASELINE_PATH = EVAL_DIR / "results" / "archive" / "results_v1_baseline.json"
 CANDIDATE_COUNTS = (20, 30, 50, 100)
 URL_CAPS = (None, 1, 2)  # None = no cap
 TOP_K = 6
@@ -115,7 +115,7 @@ def print_baseline() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare reranker variants offline from saved scores")
-    parser.add_argument("results", nargs="+", type=Path, help="quality/eval/results_<tag>.json files with scored_candidates")
+    parser.add_argument("results", nargs="+", type=Path, help="quality/eval/results/results_<tag>.json files with scored_candidates")
     args = parser.parse_args()
 
     print_baseline()

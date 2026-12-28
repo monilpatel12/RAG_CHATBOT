@@ -1,4 +1,4 @@
-"""Measure retrieval (Recall@6) and, with --with-generation, answers (citation hit rate) on quality/eval/questions.json."""
+"""Measure retrieval (Recall@6) and, with --with-generation, answers (citation hit rate) on quality/eval/data/questions.json."""
 
 import argparse
 import json
@@ -17,10 +17,11 @@ sys.path.insert(0, str(ROOT))
 import retrieve as retrieval  # noqa: E402  (module import: last_* lists are reassigned per call)
 from fetch_helpcentre_questions import canonicalize  # noqa: E402
 
-QUESTIONS_PATH = EVAL_DIR / "questions.json"
-PARTIAL_PATH = EVAL_DIR / "results.partial.jsonl"
-RESULTS_PATH = EVAL_DIR / "results.json"
-PROTECTED_TAGS = ("v1_baseline",)  # never overwrite quality/eval/results_v1_baseline.json
+RESULTS_DIR = EVAL_DIR / "results"
+QUESTIONS_PATH = EVAL_DIR / "data" / "questions.json"
+PARTIAL_PATH = RESULTS_DIR / "results.partial.jsonl"
+RESULTS_PATH = RESULTS_DIR / "results.json"
+PROTECTED_TAGS = ("v1_baseline",)  # never overwrite quality/eval/results/archive/results_v1_baseline.json
 TAG_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 RUN_CONFIG_KEY = "run_config"  # stored on each partial line for resume safety
 REQUIRED_KEYS = ("id", "question", "gold_urls", "in_corpus")
@@ -64,7 +65,7 @@ def output_paths(tag: str | None) -> tuple[Path, Path]:
         raise ValueError(f"--tag may contain only letters, digits, _ and -, got {tag!r}")
     if tag in PROTECTED_TAGS:
         raise ValueError(f"--tag {tag} would overwrite a protected results file")
-    return EVAL_DIR / f"results_{tag}.partial.jsonl", EVAL_DIR / f"results_{tag}.json"
+    return RESULTS_DIR / f"results_{tag}.partial.jsonl", RESULTS_DIR / f"results_{tag}.json"
 
 
 def run_config(llm_chain: str | None) -> dict:
@@ -321,10 +322,10 @@ def candidate_cap(value: str) -> int | str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Measure retrieval Recall@6 on quality/eval/questions.json")
+    parser = argparse.ArgumentParser(description="Measure retrieval Recall@6 on quality/eval/data/questions.json")
     parser.add_argument("--limit", type=int, help="evaluate only the first N questions")
     parser.add_argument("--fresh", action="store_true", help="delete the partial results file first")
-    parser.add_argument("--tag", help="write quality/eval/results_<tag>.json and quality/eval/results_<tag>.partial.jsonl")
+    parser.add_argument("--tag", help="write quality/eval/results/results_<tag>.json and quality/eval/results/results_<tag>.partial.jsonl")
     parser.add_argument("--embedding", choices=tuple(retrieval.EMBEDDINGS), help="dense embedding and collection")
     parser.add_argument("--rerank-model", help="FastEmbed TextCrossEncoder model name, or none")
     parser.add_argument("--candidates", type=int, help="RRF-fused chunks sent to the reranker")

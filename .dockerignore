@@ -5,6 +5,8 @@
 .streamlit/secrets.toml
 .venv/
 .venv-gpu/
+.venv-eval/
+.deepeval/
 venv/
 .git/
 __pycache__/
@@ -16,3 +18,7 @@ pipeline/
 docs/
 quality/eval/
 quality/stress*.json
+requirements-eval.txt
+
+# Personal notes, kept local
+INTERVIEW_NOTES.md

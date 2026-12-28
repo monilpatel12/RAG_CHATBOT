@@ -6,7 +6,7 @@ Recall@6 only counts pages the official answer links to. This grades the retriev
   judge.py results_a.json results_b.json ...           grade what is missing, then compare the runs
   judge.py --sample 20                                 write judge_sample.csv for a human check
   judge.py --score-sample                              compare the filled file with the judge
-  judge.py --sample-answers 20 quality/eval/report_<tag>.json  write answer_sample.csv (answer judge, human check)
+  judge.py --sample-answers 20 quality/eval/results/report_<tag>.json  write answer_sample.csv (answer judge, human check)
   judge.py --score-answer-sample                       compare the filled file with the answer judge
 
 Every judge is one fixed model, passed to llm.complete as its chain (never a failover mix, never LLM_CHAIN,
@@ -33,26 +33,25 @@ sys.path.insert(0, str(ROOT))
 import llm  # noqa: E402
 from ingest import fetch_chunks, load_config, postgres_connect, text_hash  # noqa: E402
 
-JUDGE_MODEL = "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"  # passages: official answers and key facts
-CHUNK_JUDGE = JUDGE_MODEL  # passages are IRCC text, so nemotron (the generator) may grade them
-# Answers are graded by a model that never writes them: not in llm.DEFAULT_CHAIN (checked below), not Gemini
+# One judge for passages and answers. It never writes answers: not in llm.DEFAULT_CHAIN (checked below), not Gemini
 # (one test run needs about 260 judge calls; the free tier allows 20 a day), and not the nemotron family.
 # Dec 21: kimi (the first answer judge) and minimax timed out on every call; qwen4 answered a ping in 0.8 s.
-ANSWER_JUDGE = "nvidia:qwen/qwen4-35b-a3b"
+JUDGE_MODEL = "nvidia:qwen/qwen4-35b-a3b"
+CHUNK_JUDGE = JUDGE_MODEL  # both names are config keys in the saved reports
+ANSWER_JUDGE = JUDGE_MODEL
 JUDGE_CHAIN = llm.parse_chain(JUDGE_MODEL)
-ANSWER_JUDGE_CHAIN = llm.parse_chain(ANSWER_JUDGE)
-_unknown = [entry for entry in JUDGE_CHAIN if entry not in llm.DEFAULT_CHAIN]
-if _unknown:
-    raise ValueError(f"judge models not in llm.DEFAULT_CHAIN: {_unknown}")
-_self_graded = [entry for entry in ANSWER_JUDGE_CHAIN if entry in llm.DEFAULT_CHAIN]
+ANSWER_JUDGE_CHAIN = JUDGE_CHAIN
+_self_graded = [entry for entry in JUDGE_CHAIN if entry in llm.DEFAULT_CHAIN]
 if _self_graded:
-    raise ValueError(f"the answer judge must not be a model that writes answers: {_self_graded}")
+    raise ValueError(f"the judge must not be a model that writes answers: {_self_graded}")
 
-QUESTIONS_PATH = EVAL_DIR / "questions.json"
-JUDGMENTS_PATH = EVAL_DIR / "judgments.jsonl"
-SUMMARY_PATH = EVAL_DIR / "judged_summary.json"
-SAMPLE_PATH = EVAL_DIR / "judge_sample.csv"
-ANSWER_SAMPLE_PATH = EVAL_DIR / "answer_sample.csv"
+RESULTS_DIR = EVAL_DIR / "results"
+HUMAN_CHECKS_DIR = EVAL_DIR / "human_checks"
+QUESTIONS_PATH = EVAL_DIR / "data" / "questions.json"
+JUDGMENTS_PATH = RESULTS_DIR / "judgments.jsonl"
+SUMMARY_PATH = RESULTS_DIR / "judged_summary.json"
+SAMPLE_PATH = HUMAN_CHECKS_DIR / "judge_sample.csv"
+ANSWER_SAMPLE_PATH = HUMAN_CHECKS_DIR / "answer_sample.csv"
 
 PROMPT_VERSION = "v1"  # change it whenever SYSTEM or user_message() changes, so old grades are not reused
 MAX_PASSAGES_PER_CALL = 8
@@ -700,7 +699,7 @@ def score_sample() -> None:
     grades = {(row["question"]["id"], row["chunk_id"]): row["grade"] for row in current_grades(load_questions())}
     stale = [row["question_id"] for row in sample if (row["question_id"], row["chunk_id"]) not in grades]
     if stale:
-        raise ValueError(f"no current judge grade for: {', '.join(stale)}; the text, answer or prompt changed since")
+        raise ValueError(f"no current judge grade for: {', '.join(stale)}; the text, answer, judge or prompt changed since")
     disagreements = []
     for row, answer in pairs:
         grade = grades[(row["question_id"], row["chunk_id"])]
@@ -820,7 +819,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.sample_answers is not None:
         if len(args.results) != 1:
-            parser.error("--sample-answers needs exactly one report file, e.g. quality/eval/report_<tag>.json")
+            parser.error("--sample-answers needs exactly one report file, e.g. quality/eval/results/report_<tag>.json")
     elif (args.sample is not None or args.score_sample or args.score_answer_sample) == bool(args.results):
         parser.error("give results files, or --sample N, --score-sample, --sample-answers N REPORT, --score-answer-sample")
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")

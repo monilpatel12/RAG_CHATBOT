@@ -8,8 +8,8 @@ several topics has one URL), and saved raw: <stem>.html (the bytes) + <stem>.jso
 The pages are UTF-8 although the HTTP header says ISO-8859-1, so only bytes are stored and
 everything that reads them decodes UTF-8 explicitly.
 
-Hold-out (prevents eval leakage): a qnum used by quality/eval/questions.json or
-quality/eval/testset.json is never requested or saved. chunk.py checks the same qnums again,
+Hold-out (prevents eval leakage): a qnum used by quality/eval/data/questions.json or
+quality/eval/data/testset.json is never requested or saved. chunk.py checks the same qnums again,
 and also skips any answer whose question text equals an eval question (held_out_questions).
 
 Resumable: qnums already saved in data/raw/ are skipped (never re-fetched), and at most
@@ -52,8 +52,8 @@ from quality.eval.fetch_helpcentre_questions import (  # noqa: E402
 
 RAW_DIR = ROOT / "data" / "raw"
 EVAL_DIR = ROOT / "quality" / "eval"
-QUESTIONS_PATH = EVAL_DIR / "questions.json"  # list of {id: "hc-<qnum>", source_url: ...answer.asp?qnum=...}
-TESTSET_PATH = EVAL_DIR / "testset.json"  # {questions: [{id: "hc-<qnum>" or "m-<n>", source: ...}]}
+QUESTIONS_PATH = EVAL_DIR / "data" / "questions.json"  # list of {id: "hc-<qnum>", source_url: ...answer.asp?qnum=...}
+TESTSET_PATH = EVAL_DIR / "data" / "testset.json"  # {questions: [{id: "hc-<qnum>" or "m-<n>", source: ...}]}
 TESTSET_HELPCENTRE_SOURCE = "helpcentre"
 
 DOC_TYPE = "helpcentre_qa"

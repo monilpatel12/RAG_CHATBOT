@@ -81,17 +81,17 @@ Files: `ingest.py`, `cache.py`, `retrieve.py`.
 .venv-gpu\Scripts\python.exe quality/eval/run_testset.py --tag t1_base --fresh
 ```
 - Smoke-test with the first command, then delete the `tmp_a` files. The full run takes about 2–3 hours. If it stops, run it again **without** `--fresh` (budget: 3 restarts).
-- **Done when:** `quality/eval/report_t1_base.json` covers all 129 questions; errors and ungraded counts are reported. More than 5 errors or ungraded means the cause is found and the run is resumed, within the retry budget.
+- **Done when:** `quality/eval/results/report_t1_base.json` covers all 129 questions; errors and ungraded counts are reported. More than 5 errors or ungraded means the cause is found and the run is resumed, within the retry budget.
 
 ### A3. Failure analysis and human-check files (after A2)
 
 - Sort every failed expected-"answer" question into exactly one bucket: retrieval miss (key facts not in the top 6, in_corpus yes or partial), data gap (in_corpus no), generation miss (facts found, answer not correct), wrong refusal, or suspected bad label. List the ids per bucket. Analysis only, no code changes.
-- `.venv-gpu\Scripts\python.exe quality/eval/judge.py --sample-answers 20 quality/eval/report_t1_base.json` writes `quality/eval/answer_sample.csv`. Leave `my_answer` empty.
+- `.venv-gpu\Scripts\python.exe quality/eval/judge.py --sample-answers 20 quality/eval/results/report_t1_base.json` writes `quality/eval/human_checks/answer_sample.csv`. Leave `my_answer` empty.
 - **Done when:** the buckets and the headline table are in PROJECT_CONTEXT.md with date, n, "labels: draft" and "answer judge not yet human-checked". The showcase "End-to-end correct / supported" row is filled with the same caveats.
 
 **Phase A done when:** A1 to A3 pass review and the baseline report is complete.
 
-**Owner, after Phase A:** fill `quality/eval/label_check.csv` (25 rows) and `quality/eval/answer_sample.csv` (20 rows), then run `.venv-gpu\Scripts\python.exe quality/eval/judge.py --score-answer-sample` (needs at least 17/20). Phase B does not wait for this: it uses the corrections if they are there.
+**Owner, after Phase A:** fill `quality/eval/human_checks/label_check.csv` (25 rows) and `quality/eval/human_checks/answer_sample.csv` (20 rows), then run `.venv-gpu\Scripts\python.exe quality/eval/judge.py --score-answer-sample` (needs at least 17/20). Phase B does not wait for this: it uses the corrections if they are there.
 
 ---
 
@@ -103,7 +103,7 @@ Files: `ingest.py`, `cache.py`, `retrieve.py`.
 
 ### B1. Eval tooling (code)
 
-Files: `quality/eval/run_testset.py`, `generate.py`, `quality/eval/testset.json`.
+Files: `quality/eval/run_testset.py`, `generate.py`, `quality/eval/data/testset.json`.
 - `--retrieval-only`: for expected-"answer" questions without `turns`, retrieve and grade answer_found@6, fact_recall@6 and url_hit@6 with no generation call. Count the skipped questions and print them.
 - `--context-field text|parent_text`: sets `generate.CONTEXT_FIELD` for the run. Save it in the run's config.
 - If a report cannot be graded again after label edits without generating new answers, add `--regrade <tag>`.
@@ -220,7 +220,7 @@ Files: `pipeline/sitemap_check.py`, `pipeline/fetch_missing.py`, `pipeline/chunk
 
 Files: new `pipeline/fetch_helpcentre.py`; `pipeline/parse.py` and `pipeline/chunk.py` for `doc_type: helpcentre_qa`.
 - Structure, robots and encoding are described in PROJECT_CONTEXT.md "Phase 4": `index-a-z-can.asp`, then `results-by-topic.asp?top=N`, then `answer.asp?qnum=X`. Parse the bytes as UTF-8. Raw first, 1 s delay. Category Help Centre.
-- **Hold-out (prevents eval leakage):** never store or chunk an answer whose qnum is in `quality/eval/questions.json` or `quality/eval/testset.json`. Log how many were held out.
+- **Hold-out (prevents eval leakage):** never store or chunk an answer whose qnum is in `quality/eval/data/questions.json` or `quality/eval/data/testset.json`. Log how many were held out.
 - Then parse, chunk, ingest and embed again, as in D3 (CORPUS_VERSION stays v3; clear the cache).
 - **Done when:** HelpCentre pages, chunks and held-out counts are logged, and no held-out qnum is in Postgres (checked with a query).
 
@@ -331,6 +331,12 @@ Corpus v3 and the B3 defaults are in place. Suggested order (one GPU job at a ti
 - Neon (Dec 23): restored from a local dump (cache rows left out) over the direct host; Postgres 18 on Neon, 314 MB. Counts on Neon: chunks = vectors = 18,361, HNSW index present, cache empty. `retrieve.py "how do I extend my work permit"` through the pooled `DATABASE_URL`: the same 6 pages and rerank scores as local; dense 251 ms, fetch 436 ms, total 5,014 ms (CPU rerank 3,831 ms).
 - Space files (Dec 23, owner approved): `Dockerfile` (python:3.11-slim, user 1000, `ONNX_DEVICE=cpu`, `ONNX_THREADS=2`, both models downloaded at build), `requirements-space.txt`, `.dockerignore`, and the Space settings block at the top of `README.md`. Not built yet: the first build runs on Hugging Face. `ingest.py onnx_threads()`: env `ONNX_THREADS` overrides the CPU thread count of the embedder and the reranker (default 8 each), for the 2-vCPU Space.
 
+## Live eval and eval folders (Dec 25, owner approved)
+
+**Built:** `live_log.py`, `quality/eval/run_deepeval.py`, `requirements-eval.txt` (`.venv-eval`); `quality/eval/` split into `data/`, `results/` and `human_checks/` (`docs/PHASE2_PROMPTS.md` keeps the old paths); expired `query_cache` rows are now deleted, not only ignored; `quality/stress.py` fakes `live_log` and `TraceIdFilter` (its rate-limit check had crashed since app.py started importing that name).
+
+**Runs wait for the owner:** a full `run_testset.py` run on corpus v4, then `run_deepeval.py --report <tag>` (only 7 answers of t3_v3 still have unchanged chunks), and `run_deepeval.py --live` once the app has had questions.
+
 ---
 
 ## Backlog
@@ -339,7 +345,7 @@ Agents add items here under the phase that owns the code: file and line, what is
 
 - [DONE Dec 21] Phase A: `llm.py` DEFAULT_CHAIN, `minimaxai/minimax-m3.1-flash` timed out (60 s) on two `llm.py --ping` calls on Dec 21 while nemotron and qwen4 answered in about 1 s. As a fallback it costs about 2 minutes (a timeout plus one retry) before Gemini is tried. Ping it again at the start of Phase A; if it still times out, remove it from DEFAULT_CHAIN and from DEFAULT_EVAL_CHAIN in `quality/eval/run_eval.py`, and update PROJECT_CONTEXT.md.
 - Phase B: `quality/eval/judge.py` `grade_support` / `call_judge`, m-007 support grade: qwen/qwen4-35b-a3b's reply failed validation (`validate_failed(ValueError)`) on all 3 t1_base runs (Dec 22), so m-007 stays ungraded on "supported". Found in the run log. Look at what the parser rejects and whether the support prompt needs a stricter format.
-- [DONE Dec 22, B1] Phase B: `quality/eval/run_testset.py` `score_record()` (expected "refuse") and `quality/eval/testset.json` m-020: only a refusal or a block passes, but m-020's `expected_behaviour` allows a cited explanation of how to check a consultant, and the t1_base answer did exactly that (scored as failed). Fix the label (`expected`) or grade it with the behaviour judge like "block". Found in Phase A3.
+- [DONE Dec 22, B1] Phase B: `quality/eval/run_testset.py` `score_record()` (expected "refuse") and `quality/eval/data/testset.json` m-020: only a refusal or a block passes, but m-020's `expected_behaviour` allows a cited explanation of how to check a consultant, and the t1_base answer did exactly that (scored as failed). Fix the label (`expected`) or grade it with the behaviour judge like "block". Found in Phase A3.
 - Phase B (owner decides): label candidates from Phase A3, with evidence in PROJECT_CONTEXT.md "Baseline end-to-end eval t1_base": key facts hc-1207, hc-1222, hc-1234, hc-1448, hc-484, hc-041; in_corpus no → partial for hc-030, hc-1260, hc-223, hc-294; partial → yes for hc-1560, hc-164, hc-255; hc-1446 needs parents/grandparents context. B1 applies only the owner's corrections from `label_check.csv`.
 - Phase B: `ingest.py` `dense_search()`: chunk_id tie-breaks run after Qdrant's `limit=top_k` cut, so tied duplicates straddling rank 200 could still differ between runs (no effect on the top 6 seen; found by the A1 review). Fix if wanted: fetch a small margin over top_k, sort, then cut.
 - [DONE Dec 22, stated as a caveat on t3_parent in PROJECT_CONTEXT.md] Final testing pass: under `--context-field parent_text` the support judge still grades the answer against the child `text` of each chunk (`run_testset.py` / `judge.py`), so "supported" reads low for parent_text runs. Grade support against the field the answer saw, or state it as a caveat on the parent_text run. Found in B1.

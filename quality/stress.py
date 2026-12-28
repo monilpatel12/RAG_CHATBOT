@@ -5,7 +5,7 @@ with the LLM replaced by a fake.
 
 Retrieval: warm_up(), then WARM_UP_QUERIES unmeasured retrieve() calls, then for each thread count the same
 N questions go through retrieve() on a thread pool of that size. Questions: the first N expected-"answer"
-questions without "turns" in quality/eval/testset.json, in file order (the run_testset.py --retrieval-only
+questions without "turns" in quality/eval/data/testset.json, in file order (the run_testset.py --retrieval-only
 set). Per thread count: p50/p95 latency of the successful calls, throughput, errors (count, by type, the first
 type and message), results that differ from the first thread count's (a thread-safety signal; GPU float noise
 can also flip a near tie), and peak GPU memory from nvidia-smi, sampled in a background thread. nvidia-smi
@@ -41,7 +41,7 @@ QUALITY_DIR = Path(__file__).resolve().parent
 ROOT = QUALITY_DIR.parent
 sys.path.insert(0, str(ROOT))
 
-TESTSET_PATH = QUALITY_DIR / "eval" / "testset.json"
+TESTSET_PATH = QUALITY_DIR / "eval" / "data" / "testset.json"
 APP_PATH = ROOT / "app.py"
 OUTPUT_PATTERN = "stress_{tag}.json"  # in quality/
 TAG_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
@@ -64,7 +64,7 @@ APP_CONSTANTS = (
     "RATE_LIMIT_MESSAGE",
     "STATE_STORE",
 )
-FAKED_MODULES = ("generate", "retrieve")
+FAKED_MODULES = ("generate", "retrieve", "live_log")
 APPTEST_TIMEOUT_SECONDS = 30
 WINDOW_MARGIN_SECONDS = 1  # the shifted clock goes this far past RATE_WINDOW_SECONDS
 RATE_QUESTION = "rate limit check question {n}"  # fixed text, not eval data
@@ -321,9 +321,18 @@ def fake_result(query: str) -> dict:
     }
 
 
+class FakeTraceIdFilter(logging.Filter):
+    """app.py's log format needs record.trace_id."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.trace_id = "-"
+        return True
+
+
 @contextmanager
 def fake_app_modules(calls: list[int]):
-    """generate and retrieve replaced in sys.modules while app.py runs; the originals are put back after."""
+    """generate, retrieve and live_log (it would write to Postgres) replaced in sys.modules while app.py runs;
+    the originals are put back after."""
     saved = {name: sys.modules.get(name) for name in FAKED_MODULES}
 
     def answer_stream(query, history=None, chunks=None, use_cache=True):
@@ -332,9 +341,13 @@ def fake_app_modules(calls: list[int]):
 
     fake_generate = types.ModuleType("generate")
     fake_generate.answer_stream = answer_stream
+    fake_generate.TraceIdFilter = FakeTraceIdFilter
     fake_retrieve = types.ModuleType("retrieve")
     fake_retrieve.warm_up = lambda: None
-    sys.modules.update(generate=fake_generate, retrieve=fake_retrieve)
+    fake_live_log = types.ModuleType("live_log")
+    fake_live_log.RETENTION_DAYS = 0
+    fake_live_log.record = lambda result: None
+    sys.modules.update(generate=fake_generate, retrieve=fake_retrieve, live_log=fake_live_log)
     try:
         yield
     finally:

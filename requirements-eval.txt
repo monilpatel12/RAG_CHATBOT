@@ -1,0 +1,8 @@
+# DeepEval only (quality/eval/run_deepeval.py), in its own venv so its packages never touch .venv-gpu:
+#   py -3.11 -m venv .venv-eval
+#   .venv-eval\Scripts\python.exe -m pip install -r requirements-eval.txt
+# The last three are what the project modules it imports need; keep openai and psycopg as in requirements.txt.
+deepeval==4.3.7
+openai==3.62.2
+psycopg[binary]==3.3.9
+py_rust_stemmers==0.1.8

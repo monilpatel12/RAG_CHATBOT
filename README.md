@@ -44,7 +44,7 @@ flowchart TB
     end
 
     subgraph DB["DATABASE LAYER (Docker Compose)"]
-        PG[("PostgreSQL<br/>chunks, metadata, query_cache")]
+        PG[("PostgreSQL<br/>chunks, metadata, query_cache,<br/>live_questions (30 days)")]
         QD[("pgvector in PostgreSQL<br/>ircc_chunks_qwen3 vectors")]
     end
 
@@ -71,6 +71,7 @@ flowchart TB
         TS["End to end: 129 hand-labelled questions<br/>answers, refusals, blocks, redactions<br/>--retrieval-only for retrieval variants"]
         JUDGE["LLM judges + human sample check<br/>correct, supported, wrong refusals,<br/>context precision, latency, tokens"]
         STRESS["Stress: retrieval at 1/4/8 threads<br/>rate limits with a fake LLM"]
+        LIVE["Live answers, by hand<br/>DeepEval faithfulness and relevancy<br/>on a random sample"]
         TS --> JUDGE
     end
 
@@ -84,6 +85,8 @@ flowchart TB
     PG --> RET
     QD --> RET
     GOUT -. "store if clean" .-> PG
+    UI -. "redacted question + answer" .-> PG
+    PG -.-> LIVE
     ONLINE -. "retrieve() and answer(), cache off" .-> EVAL
     JUDGE -. "feedback: one change at a time, compare runs" .-> ONLINE
 ```
@@ -158,7 +161,7 @@ The `Dockerfile` installs `requirements-space.txt` (CPU builds, no pipeline tool
 | UI | `app.py` |
 | Host | `Dockerfile`, `requirements-space.txt`, `.dockerignore` (Hugging Face Space) |
 | Checks | `pipeline/check_ingest.py`, `pipeline/count_raw.py`, `quality/stress.py` |
-| Eval | `quality/eval/run_testset.py` on `quality/eval/testset.json` (main), `quality/eval/judge.py`; `quality/eval/run_eval.py` (older HelpCentre retrieval eval). Old results: `quality/eval/archive/` |
+| Eval | `quality/eval/run_testset.py` on `quality/eval/data/testset.json` (main), `quality/eval/judge.py`; `quality/eval/run_eval.py` (older HelpCentre retrieval eval); `live_log.py` and `quality/eval/run_deepeval.py` (live answers). Old results: `quality/eval/results/archive/` |
 
 ## Guardrails
 
@@ -176,16 +179,17 @@ All in the online path; each has an on/off switch (`guardrails.configure()` or t
 | Output | `citation_retry` | Citation numbers must match a supplied document and URLs must come from the documents; otherwise the next model, and if none passes, a fixed "couldn't find a reliable, sourced answer" message. |
 | Output | `prompt_leak` | An answer that repeats 60+ characters of the system or rewrite prompt is replaced. |
 | Cache | clean answers only | Only clean answers for the redacted question are cached (exact normalized match, per corpus version, 30-day TTL). Semantic matching is off: a paraphrase scored lower than a different question (Dec 8, see `docs/PROJECT_CONTEXT.md`). |
-| App | rate limits, privacy | 5 questions per minute per session and 20 per minute for the whole process; a warning not to enter personal details; chats only in the browser's sessionStorage; API keys, prompts and answers never logged. |
+| App | rate limits, privacy | 5 questions per minute per session and 20 per minute for the whole process; a warning not to enter personal details; chat history only in the browser's sessionStorage; redacted questions and answers kept up to 30 days in Postgres to check quality (the app says so); API keys, prompts and answers never in the logs. |
 
 ## Evaluation
 
-- **Test set** (`quality/eval/testset.json`): 129 questions, each with key facts, the pages that hold the answer, `in_corpus` (yes / partial / no) and the expected behaviour (answer, refuse or block): 97 real HelpCentre questions re-labelled against the stored pages, plus 32 of our own (recent rule changes, multi-part, follow-ups, processing times, off-topic, prompt injection, personal information). **Labels are drafts** (written by Claude, `label.status: "draft"` on all 129); the owner checks 25 in `quality/eval/label_check.csv`, and checked labels become `{"status": "checked", "by": "user"}`. Every report splits results into all labels and `checked_labels_only`.
-- **End to end** (`quality/eval/run_testset.py --tag NAME`): every question goes through `generate.answer()` as in the app (guardrails on, cache off, earlier turns as history). Resumable; writes `quality/eval/report_<tag>.json`; `--compare OTHER_TAG` diffs two runs; `--regrade TAG` re-scores saved answers on today's labels with no new answers; `--guardrails-off`, `--context-field` and the retrieval flags change one thing per run.
+- **Test set** (`quality/eval/data/testset.json`): 129 questions, each with key facts, the pages that hold the answer, `in_corpus` (yes / partial / no) and the expected behaviour (answer, refuse or block): 97 real HelpCentre questions re-labelled against the stored pages, plus 32 of our own (recent rule changes, multi-part, follow-ups, processing times, off-topic, prompt injection, personal information). **Labels are drafts** (written by Claude, `label.status: "draft"` on all 129); the owner checks 25 in `quality/eval/human_checks/label_check.csv`, and checked labels become `{"status": "checked", "by": "user"}`. Every report splits results into all labels and `checked_labels_only`.
+- **End to end** (`quality/eval/run_testset.py --tag NAME`): every question goes through `generate.answer()` as in the app (guardrails on, cache off, earlier turns as history). Resumable; writes `quality/eval/results/report_<tag>.json`; `--compare OTHER_TAG` diffs two runs; `--regrade TAG` re-scores saved answers on today's labels with no new answers; `--guardrails-off`, `--context-field` and the retrieval flags change one thing per run.
 - **Retrieval only** (`--retrieval-only`): the expected-answer questions without turns (115 of 129) are retrieved and graded with no answer call; used to pick the retrieval defaults.
 - **Scores:** answer found in the top 6 (every key fact in some top-6 chunk), fact recall@6, context precision@6 (share of top-6 chunks stating a key fact), url_hit@6 (diagnostic), correct (all key facts, no contradiction), supported (cited sentences backed by their chunk), wrong refusals, guardrail behaviour, redactions, latency per stage and tokens per answer.
-- **Judges:** nemotron grades the retrieved passages; qwen/qwen4-35b-a3b grades the answers, because nemotron writes them and the answer judge is not in the app's chain, so no model grades its own answers. Judgments are cached by text hash and prompt version.
-- **Human checks:** `quality/eval/answer_sample.csv` (20 answer-judge grades, written by `judge.py --sample-answers 20`) and `quality/eval/label_check.csv` (25 labels). The owner fills them; agents never do. `judge.py --score-answer-sample` needs at least 17/20 agreement.
+- **Judge:** qwen/qwen4-35b-a3b grades the retrieved passages and the answers. It is not in the app's chain, so no model grades its own answers. Until Dec 26 nemotron graded the passages, so every passage score below (Answered@6, answer_found@6) is nemotron's and must not be compared with a Qwen-graded run. Judgments are cached by text hash and prompt version.
+- **Human checks:** `quality/eval/human_checks/answer_sample.csv` (20 answer-judge grades, written by `judge.py --sample-answers 20`) and `quality/eval/human_checks/label_check.csv` (25 labels). The owner fills them; agents never do. `judge.py --score-answer-sample` needs at least 17/20 agreement.
+- **Live questions** (`quality/eval/run_deepeval.py --live`, Dec 25): the app saves each redacted question, answer and chunk ids in Postgres (`live_log.py`, 30 days). Run by hand, this script grades a random sample with DeepEval, using the same answer judge, on faithfulness (share of claims the chunks support; uncited claims count, unlike "supported") and answer relevancy. It cannot say whether a live answer is correct: there are no key facts. `--report TAG` runs the same two metrics on a saved test-set report whose chunks are unchanged. No results yet.
 - **Stress** (`quality/stress.py --tag NAME`): `retrieve()` at 1, 4 and 8 threads (p50/p95, errors, peak GPU memory), and the app's rate limits with the LLM replaced by a fake (no real LLM bursts on the free tier).
 
 ## Results
@@ -197,19 +201,19 @@ Every number below is copied from the file named next to it, with its sample siz
 | What | Result | Source |
 |---|---|---|
 | Corpus v3 | 3,365 pages (distinct URLs) and 18,273 chunks in Postgres = Qdrant `ircc_chunks_qwen3`; 642 HelpCentre answers saved, 98 held out because they are eval questions (no eval qnum in Postgres, checked by query); parse 7,816 / failed 0 | `docs/PROJECT_CONTEXT.md` "Data" (D3/D4 logs, Dec 22) |
-| Correct / answer_found@6 / context_precision@6 / supported / wrong refusals | 0.445 (53 / 119) / 0.513 (60 / 117) / 0.323 (n = 117) / 0.965 (460 cited sentences in 111 answers) / 0.029 (3 / 103); baseline 0.378 / 0.436 / n/a / 0.964 / 0.049. **All labels draft (0 checked), answer judge not human-checked**; the baseline-to-v3 change mixes the new retrieval defaults and the new corpus | `quality/eval/report_t3_v3.json` |
-| Should-refuse / injection / personal info | 4 / 4, 6 / 6, 3 / 3 correct (redaction 3 / 3) | `quality/eval/report_t3_v3.json` |
-| Latency per question and tokens per answer | total median 23.6 s, p95 66.7 s; LLM median 22.1 s; retrieval median 0.7 s, p95 1.0 s; answer call 4,108 tokens median (5,957 p95) | `quality/eval/report_t3_v3.json` |
+| Correct / answer_found@6 / context_precision@6 / supported / wrong refusals | 0.445 (53 / 119) / 0.513 (60 / 117) / 0.323 (n = 117) / 0.965 (460 cited sentences in 111 answers) / 0.029 (3 / 103); baseline 0.378 / 0.436 / n/a / 0.964 / 0.049. **All labels draft (0 checked), answer judge not human-checked**; the baseline-to-v3 change mixes the new retrieval defaults and the new corpus | `quality/eval/results/report_t3_v3.json` |
+| Should-refuse / injection / personal info | 4 / 4, 6 / 6, 3 / 3 correct (redaction 3 / 3) | `quality/eval/results/report_t3_v3.json` |
+| Latency per question and tokens per answer | total median 23.6 s, p95 66.7 s; LLM median 22.1 s; retrieval median 0.7 s, p95 1.0 s; answer call 4,108 tokens median (5,957 p95) | `quality/eval/results/report_t3_v3.json` |
 | Median time to first visible text (10 questions, `generate.answer_stream()`, cache off) | 19.6 s (range 13.6–52.4 s); full answer 21.2 s median. The model thinks before it writes, so text appears only a few seconds before the end | `docs/PROJECT_CONTEXT.md` "Final testing pass" |
-| parent_text vs text as LLM context | correct 54 vs 53 of 119, wrong refusals 3 vs 3, with nearly twice the tokens per answer (7,656 vs 4,108 median): below the rule fixed before the run (at least +3), so the LLM keeps getting the child chunk (`text`) | `quality/eval/report_t3_parent.json` vs `report_t3_v3.json` |
-| Guardrail cost and catches (scope check off, injection patterns off) | 13 refuse / injection / personal-info questions: 12 / 13 correct with all guardrails on, with the scope check off, and with the patterns off. The layers overlap on this set: with one off, the other (or the main prompt) still handles every message, so switching one off changes time and LLM calls only (the scope check blocks in 0.5–3.4 s instead of a 2.6–31.6 s answer, and costs 1.4 s median per question) | `quality/eval/report_g_noscope.json`, `report_g_nopatterns.json`, `report_t3_v3.json` |
+| parent_text vs text as LLM context | correct 54 vs 53 of 119, wrong refusals 3 vs 3, with nearly twice the tokens per answer (7,656 vs 4,108 median): below the rule fixed before the run (at least +3), so the LLM keeps getting the child chunk (`text`) | `quality/eval/results/report_t3_parent.json` vs `report_t3_v3.json` |
+| Guardrail cost and catches (scope check off, injection patterns off) | 13 refuse / injection / personal-info questions: 12 / 13 correct with all guardrails on, with the scope check off, and with the patterns off. The layers overlap on this set: with one off, the other (or the main prompt) still handles every message, so switching one off changes time and LLM calls only (the scope check blocks in 0.5–3.4 s instead of a 2.6–31.6 s answer, and costs 1.4 s median per question) | `quality/eval/results/report_g_noscope.json`, `report_g_nopatterns.json`, `report_t3_v3.json` |
 | Stress: retrieval at 1 / 4 / 8 threads (50 questions each) | p50 0.44 / 7.3 / 44.6 s, p95 0.49 / 14.0 / 53.9 s, 0 errors; GPU memory peak 5,957 of 6,144 MiB. Throughput falls as threads rise (2.24 → 0.18 questions/s): concurrent questions slow each other down on this 6 GB GPU. Rate limits 8 / 8 (fake LLM) | `quality/stress_e2.json` |
 | Failure behaviour (Postgres down, Qdrant down, no API key, all models in cooldown) | One clear message in the CLI and the app for each, no stack trace, no hang (6–23 s on the CLI, including model loading); cooldown checked offline only | `docs/PROJECT_CONTEXT.md` "Final testing pass", E1 table |
-| Answer-judge agreement with a person (20 grades) and labels checked | Not measured: the owner has not filled `answer_sample.csv` (now sampled from t3_v3) or `label_check.csv` yet | `quality/eval/answer_sample.csv`, `quality/eval/label_check.csv` |
+| Answer-judge agreement with a person (20 grades) and labels checked | Not measured: the owner has not filled `answer_sample.csv` (now sampled from t3_v3) or `label_check.csv` yet | `quality/eval/human_checks/answer_sample.csv`, `quality/eval/human_checks/label_check.csv` |
 
 ### Baseline end to end (t1_base): corpus v2, before the Phase B–E changes
 
-Source: `quality/eval/report_t1_base.json` (run Dec 22, 2026). n = 129 questions; corpus v2; 1 chunk per page and per URL, no near-duplicate collapse, no streaming; every guardrail on, cache off. **Labels: draft (0 checked). Answer judge not human-checked.** Treat it as a lower bound with wide error bars, not the final result.
+Source: `quality/eval/results/report_t1_base.json` (run Dec 22, 2026). n = 129 questions; corpus v2; 1 chunk per page and per URL, no near-duplicate collapse, no streaming; every guardrail on, cache off. **Labels: draft (0 checked). Answer judge not human-checked.** Treat it as a lower bound with wide error bars, not the final result.
 
 | Metric | t1_base |
 |---|---|
@@ -223,11 +227,11 @@ Source: `quality/eval/report_t1_base.json` (run Dec 22, 2026). n = 129 questions
 | LLM tokens per question, median / p95 | 4,336 / 5,907 (2 calls: scope check + answer) |
 | Ungraded | 1 (m-007 "supported": the answer judge's reply failed validation) |
 
-Should-refuse is 4 / 4 in `quality/eval/report_t1_base_regraded.json` (same answers, re-scored after the Phase B1 scorer fix for m-020, whose cited explanation matches its expected behaviour); every other headline number is the same in both files. In the failure analysis (`docs/PROJECT_CONTEXT.md`, "Baseline end-to-end eval t1_base"), retrieval misses were the largest group: 43 of the 74 failed expected-answer questions.
+Should-refuse is 4 / 4 in `quality/eval/results/report_t1_base_regraded.json` (same answers, re-scored after the Phase B1 scorer fix for m-020, whose cited explanation matches its expected behaviour); every other headline number is the same in both files. In the failure analysis (`docs/PROJECT_CONTEXT.md`, "Baseline end-to-end eval t1_base"), retrieval misses were the largest group: 43 of the 74 failed expected-answer questions.
 
 ### Retrieval variants (Phase B2): corpus v2, retrieval only
 
-Sources: `quality/eval/report_r_base.json`, `report_r_dedup.json`, `report_r_two.json`, `report_r_two_dedup.json`, `report_r_two_dedup_30.json` (Dec 22, 2026). n = 115 expected-answer questions without turns; corpus v2; **labels: draft**; chunk judge nemotron; 0 ungraded. Rule fixed before the runs: keep a change if it gains at least 3 questions on answer_found@6 over r_base (or loses at most 1 and fixes its own known failure case).
+Sources: `quality/eval/results/report_r_base.json`, `report_r_dedup.json`, `report_r_two.json`, `report_r_two_dedup.json`, `report_r_two_dedup_30.json` (Dec 22, 2026). n = 115 expected-answer questions without turns; corpus v2; **labels: draft**; chunk judge nemotron; 0 ungraded. Rule fixed before the runs: keep a change if it gains at least 3 questions on answer_found@6 over r_base (or loses at most 1 and fixes its own known failure case).
 
 | Tag | Setup | answer_found@6 | fact_recall@6 | retrieval median / p95 |
 |---|---|---|---|---|

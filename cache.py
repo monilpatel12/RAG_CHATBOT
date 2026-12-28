@@ -165,6 +165,8 @@ def store_answer(query: str, answer: dict) -> None:
         )
         return
     with _connect() as conn:
+        # Expired rows are never served; delete them too, so no question is kept longer than the app says.
+        conn.execute("DELETE FROM query_cache WHERE created_at <= now() - make_interval(days => %s)", (TTL_DAYS,))
         conn.execute(
             """
             INSERT INTO query_cache (normalized_query, query_embedding, answer, citations,

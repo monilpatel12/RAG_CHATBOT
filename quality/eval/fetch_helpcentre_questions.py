@@ -1,4 +1,4 @@
-"""Build quality/eval/questions.json from real IRCC HelpCentre questions.
+"""Build quality/eval/data/questions.json from real IRCC HelpCentre questions.
 
 Each HelpCentre answer page (answer.asp?qnum=...) has the question as its <h1> and links
 to the canada.ca pages the answer relies on. Those links are the "gold" URLs for Recall@6.
@@ -23,7 +23,7 @@ from protego import Protego
 
 EVAL_DIR = Path(__file__).resolve().parent
 ROOT = EVAL_DIR.parents[1]  # project root (quality/eval/ is in quality/)
-QUESTIONS_PATH = EVAL_DIR / "questions.json"
+QUESTIONS_PATH = EVAL_DIR / "data" / "questions.json"
 
 HELPCENTRE_ROOT = "https://ircc.canada.ca/english/helpcentre/"
 TOPICS_INDEX_URL = HELPCENTRE_ROOT + "index-a-z-can.asp"
@@ -311,7 +311,7 @@ def add_answers(path: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build quality/eval/questions.json from IRCC HelpCentre")
+    parser = argparse.ArgumentParser(description="Build quality/eval/data/questions.json from IRCC HelpCentre")
     parser.add_argument("--target", type=int, default=TARGET_QUESTIONS, help="questions to keep")
     parser.add_argument("--max-topics", type=int, help="only read this many topic pages (quick test)")
     parser.add_argument("--out", type=Path, default=QUESTIONS_PATH)

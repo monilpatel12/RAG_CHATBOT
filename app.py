@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 import streamlit as st
 
 from quality import guardrails
+import live_log
 import retrieve
 from generate import TraceIdFilter, answer_stream
 from ingest import ServiceUnavailable
@@ -22,7 +23,7 @@ from llm import AllModelsFailed, NoModelConfigured, StreamReset
 # Step logs in the terminal: model, timings, counts and guardrail names. Never the question or the answer.
 # [abc123] is the question's trace id: every line one question causes carries it, also when sessions overlap.
 # APP_LOG_LEVEL=DEBUG adds the detail lines (the top dense matches per search).
-LOGGERS = ("generate", "retrieve", "guardrails", "cache", "ingest", "llm")
+LOGGERS = ("generate", "retrieve", "guardrails", "cache", "ingest", "llm", "live_log")
 LOG_LEVEL_ENV = "APP_LOG_LEVEL"
 LOG_LEVELS = ("INFO", "DEBUG")
 LOG_FORMAT = "%(asctime)s [%(trace_id)s] %(name)s: %(message)s"
@@ -40,7 +41,8 @@ TITLE = "IRCC Immigration Assistant"
 DISCLAIMER = (
     "Answers come only from IRCC pages on canada.ca and may be out of date. Always check the linked source. "
     "This is not legal advice. Do not enter personal information (names, UCI or application numbers, "
-    "passport details): questions are sent to third-party AI services."
+    "passport details): questions are sent to third-party AI services. Questions and answers are stored for up to "
+    f"{live_log.RETENTION_DAYS} days to check answer quality."
 )
 LOADING_MESSAGE = "Loading search models..."
 WORKING_MESSAGE = "Searching IRCC pages and writing an answer..."
@@ -86,7 +88,7 @@ CITATION_KEYS = ("n", "url", "title", "section", "last_modified")
 SCORE_KEY = "rerank_score"  # optional in a citation: chats and cached answers from before Dec 23 have none
 # Match label of a source, from its bge-reranker-base score (rerank.py RERANK_MODEL; re-derive if it changes).
 # Cut-offs from 1,283 passages of 98 HelpCentre questions graded by the LLM judge against the official answer
-# (quality/eval/judgments.jsonl x results_v3_*_bge*.json scored_candidates, Dec 23): share graded 1 or 2 was
+# (quality/eval/results/judgments.jsonl x results_v3_*_bge*.json scored_candidates, Dec 23): share graded 1 or 2 was
 # 84% at >= 5 (n=196), 55% from 0 to 5 (n=724), 35% below 0 (n=363).
 MATCH_LABELS = ((5.0, "strong match"), (0.0, "moderate match"))  # (lowest score, label), best first
 WEAK_MATCH_LABEL = "weak match"
@@ -445,6 +447,7 @@ def ask(question: str) -> None:
         with placeholder.container():  # sources only now, from the checked result
             show_assistant(message, question)
     add_message(chat, message)
+    live_log.record(result)  # after the answer is on screen; never raises for a database problem
 
 
 def main() -> None:

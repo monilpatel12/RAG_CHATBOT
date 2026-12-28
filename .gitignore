@@ -2,6 +2,8 @@
 .venv/
 venv/
 .venv-gpu/
+.venv-eval/
+.deepeval/
 __pycache__/
 *.py[cod]
 .Python
@@ -22,6 +24,9 @@ data/clean/*
 data/chunks.jsonl
 
 # Eval resume checkpoints
-quality/eval/*.partial.jsonl
+quality/eval/results/*.partial.jsonl
 
 desktop.ini
+
+# Personal notes, kept local
+INTERVIEW_NOTES.md

@@ -1,4 +1,4 @@
-"""End-to-end eval on quality/eval/testset.json: every question goes through generate.answer() as in the app
+"""End-to-end eval on quality/eval/data/testset.json: every question goes through generate.answer() as in the app
 (guardrails on unless --guardrails-off, cache off, earlier turns as history), then judges grade the
 retrieved chunks and the answers.
 
@@ -7,8 +7,8 @@ retrieved chunks and the answers.
   run_testset.py --tag NAME --retrieval-only [--fresh] [--limit N] [--only-type t,t] [retrieval flags]
   run_testset.py --tag NAME --regrade SOURCE_TAG [--limit N] [--only-type t,t] [--compare OTHER_TAG]
 
-Phase 1 (resumable): answer each question; one line per question in quality/eval/report_<tag>.partial.jsonl.
-Phase 2: grade (judge calls cached in quality/eval/judgments.jsonl), score, write quality/eval/report_<tag>.json, print.
+Phase 1 (resumable): answer each question; one line per question in quality/eval/results/report_<tag>.partial.jsonl.
+Phase 2: grade (judge calls cached in quality/eval/results/judgments.jsonl), score, write quality/eval/results/report_<tag>.json, print.
 
 --retrieval-only: only expected-"answer" questions without turns (the others are counted and listed as skipped).
 Each is retrieved with the query the app would use (the question after the input guardrails without the LLM scope
@@ -56,7 +56,8 @@ from fetch_helpcentre_questions import canonicalize  # noqa: E402
 from ingest import fetch_chunks, load_config, postgres_connect, text_hash  # noqa: E402
 from run_eval import LATENCY_PERCENTILE, NO_CANDIDATE_CAP, candidate_cap, spread  # noqa: E402
 
-TESTSET_PATH = EVAL_DIR / "testset.json"
+RESULTS_DIR = EVAL_DIR / "results"
+TESTSET_PATH = EVAL_DIR / "data" / "testset.json"
 TAG_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 TOP_K = 6
 if TOP_K != retrieve.FINAL_TOP_K:
@@ -1153,7 +1154,7 @@ def answer_all(args, testset: dict, mode: str) -> tuple[dict, list[dict], dict[s
     if mode == MODE_RETRIEVAL:
         print(f"skipped (expected refuse/block, or has turns): {len(skipped)} {' '.join(skipped)}")
 
-    partial_path = EVAL_DIR / f"report_{args.tag}.partial.jsonl"
+    partial_path = RESULTS_DIR / f"report_{args.tag}.partial.jsonl"
     if args.fresh and partial_path.exists():
         partial_path.unlink()
     done = load_partial(partial_path, {q["id"]: q for q in questions}, setup)
@@ -1176,8 +1177,8 @@ def load_source(tag: str, testset: dict) -> tuple[dict, list[dict], dict]:
     """(setup, saved entries, source keys for the config) of an earlier run: report_<tag>.json, else
     report_<tag>.partial.jsonl (which has no run time or test set hash: those are None). setup is that run's
     config without the grading keys, which the regrade sets from today's files, with legacy defaults filled in."""
-    report_path = EVAL_DIR / f"report_{tag}.json"
-    partial_path = EVAL_DIR / f"report_{tag}.partial.jsonl"
+    report_path = RESULTS_DIR / f"report_{tag}.json"
+    partial_path = RESULTS_DIR / f"report_{tag}.partial.jsonl"
     grading_keys = set(report_config(testset, {})) | {REGRADED_FROM, SOURCE_RUN_AT, SOURCE_TESTSET_SHA256}
     if report_path.is_file():
         report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -1260,8 +1261,8 @@ def configure_retrieval(args) -> None:
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="End-to-end eval on quality/eval/testset.json")
-    parser.add_argument("--tag", required=True, help="write quality/eval/report_<tag>.json and quality/eval/report_<tag>.partial.jsonl")
+    parser = argparse.ArgumentParser(description="End-to-end eval on quality/eval/data/testset.json")
+    parser.add_argument("--tag", required=True, help="write quality/eval/results/report_<tag>.json and quality/eval/results/report_<tag>.partial.jsonl")
     parser.add_argument("--fresh", action="store_true", help="delete the partial file first")
     parser.add_argument("--limit", type=int, help="only the first N questions (after --only-type and --retrieval-only)")
     parser.add_argument("--only-type", type=lambda v: parse_names(v, TYPES, "--only-type"), help="type[,type]")
@@ -1270,7 +1271,7 @@ def parse_args():
         type=lambda v: parse_names(v, tuple(guardrails.GUARDRAILS), "--guardrails-off"),
         help="guardrail[,guardrail] to turn off",
     )
-    parser.add_argument("--compare", metavar="TAG", help="compare with quality/eval/report_<TAG>.json")
+    parser.add_argument("--compare", metavar="TAG", help="compare with quality/eval/results/report_<TAG>.json")
     parser.add_argument(
         "--retrieval-only",
         action="store_true",
@@ -1321,7 +1322,7 @@ def parse_args():
             parser.error(f"--regrade reuses the source run's setup; leave out {', '.join(given)}")
         if args.regrade == args.tag:
             parser.error("--regrade never overwrites its source: give a different --tag")
-        if (EVAL_DIR / f"report_{args.tag}.partial.jsonl").exists():
+        if (RESULTS_DIR / f"report_{args.tag}.partial.jsonl").exists():
             parser.error(f"report_{args.tag}.partial.jsonl exists, so {args.tag} is a measured run; "
                          "--regrade must not overwrite its report: give a new --tag")
     return args
@@ -1330,8 +1331,8 @@ def parse_args():
 def main() -> None:
     args = parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
-    report_path = EVAL_DIR / f"report_{args.tag}.json"
-    compare_path = EVAL_DIR / f"report_{args.compare}.json" if args.compare else None
+    report_path = RESULTS_DIR / f"report_{args.tag}.json"
+    compare_path = RESULTS_DIR / f"report_{args.compare}.json" if args.compare else None
     if compare_path and not compare_path.is_file():
         raise FileNotFoundError(f"{compare_path.name} does not exist")
 
